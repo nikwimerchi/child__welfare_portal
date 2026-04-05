@@ -1,63 +1,101 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 
-const AuthContext = createContext<any>(null);
+interface AuthContextType {
+  user: any | null;
+  role: string | null;
+  loading: boolean;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<any | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchRole = async (userId: string) => {
+  const fetchUserRole = async (userId: string) => {
+    console.log("Auth: Fetching role for UID:", userId);
     try {
       const { data, error } = await supabase
         .from('profiles')
         .select('role')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
       if (error) {
-        console.warn("Role fetch error or no profile found:", error.message);
-        setRole(null);
-      } else {
-        setRole(data?.role || null);
+        console.error("Auth: Supabase query error:", error.message);
+        throw error;
       }
-    } catch (err) {
-      console.error("Unexpected auth error:", err);
+
+      if (!data) {
+        console.warn("Auth: No profile row found for this UID. Ensure profiles table has a matching ID.");
+      }
+
+      console.log("Auth: Role assigned:", data?.role || 'none');
+      setRole(data?.role || null);
+    } catch (err: any) {
+      console.error("Auth: Error in fetchUserRole:", err.message);
+      setRole(null);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        setUser(session.user);
-        fetchRole(session.user.id);
-      } else {
-        setLoading(false); 
-      }
-    });
+    let isMounted = true;
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
+    const initializeAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (session && isMounted) {
         setUser(session.user);
-        fetchRole(session.user.id);
-      } else {
-        setUser(null);
-        setRole(null);
+        await fetchUserRole(session.user.id);
+      } else if (isMounted) {
+        console.log("Auth: No active session found.");
         setLoading(false);
       }
-    });
+    };
 
-    return () => subscription.unsubscribe();
+    initializeAuth();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, session) => {
+        console.log("Auth Event Triggered:", event);
+        if (session && isMounted) {
+          setUser(session.user);
+          await fetchUserRole(session.user.id);
+        } else if (isMounted) {
+          setUser(null);
+          setRole(null);
+          setLoading(false);
+        }
+      }
+    );
+
+    return () => {
+      isMounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
+  const signOut = async () => {
+    setLoading(true);
+    await supabase.auth.signOut();
+  };
+
   return (
-    <AuthContext.Provider value={{ user, role, loading }}>
+    <AuthContext.Provider value={{ user, role, loading, signOut }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

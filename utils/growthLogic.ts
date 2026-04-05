@@ -1,8 +1,3 @@
-/**
- * Growth Logic Utility for CFWPortal
- * Implements WHO 2006 Standards & Rwandan 'Ifishi' Triage.
- */
-
 export interface LMS {
   L: number;
   M: number;
@@ -15,7 +10,7 @@ export interface Measurement {
   status?: string;
 }
 
-// FIX: Added the missing interface export for the dashboard
+
 export interface GrowthTrend {
   deltaZ: number;
   status: 'improving' | 'deteriorating' | 'stable';

@@ -1,20 +1,28 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import react from '@vitejs/plugin-react-swc';
 import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './'),
+      '@': path.resolve(__dirname, './src'),
     },
   },
+
   server: {
     port: 5173,
-    hmr: {
-      overlay: true,
-    }
+    host: true,
   },
+
+
+  optimizeDeps: {
+    rolldownOptions: {
+      external: [],
+    },
+  },
+
   css: {
     postcss: './postcss.config.js',
   }
