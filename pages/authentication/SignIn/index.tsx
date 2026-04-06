@@ -1,9 +1,10 @@
+/* src/pages/authentication/SignIn.tsx */
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../../utils/supabaseClient';
 import { Mail, Eye, EyeOff, Loader2, CheckCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import Logo from '@/images/logo.png'; 
+import Logo from '@/images/logo.png';
 
 const SignIn: React.FC = () => {
   const navigate = useNavigate();
@@ -13,7 +14,8 @@ const SignIn: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  const from = location.state?.from || '/admin/dashboard';
+  // Fallback destination if no 'from' state exists
+  const from = location.state?.from || '/';
 
   const handleSignIn = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -26,31 +28,66 @@ const SignIn: React.FC = () => {
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
 
-    const { error: authError } = await supabase.auth.signInWithPassword({
+    // 1. Authenticate with Supabase
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (authError) {
-      toast.error(authError.message, { id: loadingToast });
+    if (authError || !authData.user) {
+      toast.error(authError?.message || 'Invalid login credentials', { id: loadingToast });
       setLoading(false);
-    } else {
-      toast.success('Welcome back!', { id: loadingToast });
-      setLoading(false);
-      setIsSuccess(true);
-      
-      setTimeout(() => {
-        navigate(from, { replace: true });
-      }, 1500);
+      return;
     }
+
+    // 2. Fetch User Role from Profiles table
+    const { data: profile, error: roleError } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', authData.user.id)
+      .single();
+
+    if (roleError || !profile) {
+      toast.error('Session established, but failed to fetch user role.', { id: loadingToast });
+      setLoading(false);
+      return;
+    }
+
+    // 3. Success UI updates
+    toast.success('Welcome back!', { id: loadingToast });
+    setLoading(false);
+    setIsSuccess(true);
+
+    // 4. Dynamic Redirect Logic
+    setTimeout(() => {
+      let targetPath = from;
+
+      // If landing on root or a generic path, route based on role
+      if (from === '/' || from === '/admin/dashboard') {
+        switch (profile.role) {
+          case 'admin':
+            targetPath = '/admin/dashboard';
+            break;
+          case 'advisor':
+            targetPath = '/advisor/dashboard';
+            break;
+          case 'parent':
+            targetPath = '/parent/dashboard';
+            break;
+          default:
+            targetPath = '/auth/signin';
+        }
+      }
+
+      navigate(targetPath, { replace: true });
+    }, 1500);
   };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#0F172A] p-4 sm:p-8">
       <div className="w-full max-w-[1050px] overflow-hidden rounded-[32px] bg-[#1C2434] shadow-[0_20px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/5">
         <div className="grid grid-cols-1 items-center gap-12 p-8 md:p-20 md:grid-cols-2">
-          
-          {/* Branding Section - Heading visible on mobile, Logo hidden on mobile */}
+
           <div className="flex flex-col items-center md:items-start">
             <h1 className="mb-6 text-center text-3xl font-bold leading-tight text-white md:mb-10 md:text-left md:text-4xl">
               Child Welfare <span className="text-[#3C50E0]">Portal</span>
@@ -62,7 +99,7 @@ const SignIn: React.FC = () => {
 
           <div className="mx-auto w-full max-w-[420px]">
             <h2 className="mb-12 text-center text-4xl font-bold text-white">Sign In</h2>
-            
+
             <form onSubmit={handleSignIn} className="space-y-6">
               <div>
                 <label className="mb-2.5 block text-sm font-medium text-gray-400">Email</label>
@@ -108,7 +145,7 @@ const SignIn: React.FC = () => {
                   />
                   <span className="ml-3">Remember me</span>
                 </label>
-                <Link to="/auth/forgot-password" font-medium className="text-sm font-medium text-[#3C50E0] hover:underline">
+                <Link to="/auth/forgot-password" rounded-md className="text-sm font-medium text-[#3C50E0] hover:underline">
                   Forgot password?
                 </Link>
               </div>
@@ -116,9 +153,8 @@ const SignIn: React.FC = () => {
               <button
                 type="submit"
                 disabled={loading || isSuccess}
-                className={`flex w-full items-center justify-center gap-3 rounded-xl py-4 text-lg font-bold text-white transition-all duration-300 shadow-lg ${
-                  isSuccess ? 'bg-green-500' : 'bg-[#3C50E0] hover:bg-opacity-90'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`flex w-full items-center justify-center gap-3 rounded-xl py-4 text-lg font-bold text-white transition-all duration-300 shadow-lg ${isSuccess ? 'bg-green-500' : 'bg-[#3C50E0] hover:bg-opacity-90'
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
                 {isSuccess ? (
                   <>
@@ -134,11 +170,11 @@ const SignIn: React.FC = () => {
                   'Sign In'
                 )}
               </button>
-              
+
               <div className="mt-6 text-center text-sm text-gray-500">
                 Don't have any account?{' '}
-                <Link 
-                  to="/auth/signup" 
+                <Link
+                  to="/auth/signup"
                   className="font-bold text-[#3C50E0] hover:underline"
                 >
                   Sign Up

@@ -1,4 +1,3 @@
-/* src/components/Sidebar/index.tsx */
 import React, { useEffect, useRef, useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -20,11 +19,11 @@ export type SidebarRoleComponentProps = {
   setSidebarExpanded: (arg: boolean) => void;
 };
 
-const Sidebar = ({ 
-  sidebarExpanded, 
-  setSidebarExpanded, 
-  isMobileMenuOpen, 
-  setIsMobileMenuOpen 
+const Sidebar = ({
+  sidebarExpanded,
+  setSidebarExpanded,
+  isMobileMenuOpen,
+  setIsMobileMenuOpen
 }: SidebarProps) => {
   const { role } = useAuth();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -60,13 +59,10 @@ const Sidebar = ({
   return (
     <aside
       ref={sidebar}
-      className={`absolute left-0 top-0 z-[9999] flex h-screen flex-col overflow-y-hidden bg-[#1C2434] transition-all duration-300 ease-linear lg:static lg:translate-x-0 ${
-        sidebarExpanded ? 'w-72.5' : 'lg:w-22.5' 
-      } ${
-        isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-      }`}
+      className={`absolute left-0 top-0 z-[9999] flex h-screen flex-col overflow-y-hidden bg-[#1C2434] transition-all duration-300 ease-linear lg:static lg:translate-x-0 ${sidebarExpanded ? 'w-72.5' : 'lg:w-22.5'
+        } ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+        }`}
     >
-      {/* SIDEBAR HEADER */}
       <div className={`flex items-center justify-between gap-2 px-6 py-5.5 lg:py-6.5 ${!sidebarExpanded && 'lg:justify-center lg:px-4'}`}>
         <NavLink to="/" className="text-xl font-bold text-white tracking-tight">
           {sidebarExpanded ? (
@@ -86,7 +82,6 @@ const Sidebar = ({
         </button>
       </div>
 
-      {/* NAV CONTENT */}
       <div className="no-scrollbar flex flex-col overflow-y-auto flex-1">
         <nav className={`mt-5 py-4 px-4 lg:mt-9 transition-all duration-300 ${sidebarExpanded ? 'lg:px-6' : 'lg:px-2'}`}>
           {ActiveSidebarContent ? (
@@ -107,7 +102,7 @@ const Sidebar = ({
           )}
         </nav>
       </div>
-      
+
       {/* SIDEBAR FOOTER */}
       {sidebarExpanded && (
         <div className="p-6 border-t border-white/5">

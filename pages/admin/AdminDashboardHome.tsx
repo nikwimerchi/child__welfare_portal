@@ -75,7 +75,6 @@ const AdminDashboardHome = () => {
 
   return (
     <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
-      {/* 1. Stat Grid: 2 columns on mobile, 4 on xl. Added min-h for loading stability */}
       <div className="grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
         {statCards.map((card, i) => (
           <div key={i} className="rounded-xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark md:p-6">
@@ -95,7 +94,6 @@ const AdminDashboardHome = () => {
       </div>
 
       <div className="mt-6 grid grid-cols-12 gap-6">
-        {/* 2. Chart Section: Added overflow-x-auto to prevent layout break on rotate */}
         <div className="col-span-12 xl:col-span-8">
           <div className="rounded-sm border border-stroke bg-white p-4 shadow-default dark:border-strokedark dark:bg-boxdark md:p-6">
             <div className="overflow-x-auto">
@@ -104,7 +102,6 @@ const AdminDashboardHome = () => {
           </div>
         </div>
 
-        {/* 3. Recent Entries Section */}
         <div className="col-span-12 xl:col-span-4">
           <div className="rounded-sm border border-stroke bg-white p-4 shadow-default dark:border-strokedark dark:bg-boxdark md:p-6">
             <h3 className="mb-4 text-lg font-bold text-black dark:text-white md:text-xl">Recent Parents</h3>

@@ -1,14 +1,23 @@
+/* src/App.tsx */
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from './src/hooks/useAuth';
+import { useAuth } from './src/hooks/useAuth'; // Fixed path
+import DefaultLayout from './src/layout/DefaultLayout'; // Fixed path
 
-// Layouts & Pages
-import DefaultLayout from './src/layout/DefaultLayout';
+// Admin Pages
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
+
+// Advisor Pages
+import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
+
+// Parent Pages
+import ParentDashboardHome from './pages/parent/ParentDashboardHome'; // Import your component
+
+// Auth Pages
 import SignIn from './pages/authentication/SignIn';
 import SignUp from './pages/authentication/SignUp';
 
@@ -45,15 +54,12 @@ function App() {
           )
         }
       >
-        {/* Redirect /admin to /admin/dashboard */}
         <Route index element={<Navigate to="dashboard" replace />} />
-        
         <Route path="dashboard" element={<AdminDashboardHome />} />
         <Route path="advisors/list" element={<AdminAdvisorList />} />
         <Route path="parents/list" element={<AdminParentList />} />
         <Route path="children/records" element={<AdminChildRecords />} />
         <Route path="measurements" element={<MeasurementsPage />} />
-        <Route path="audit-logs" element={<div>Audit Logs Component</div>} />
       </Route>
 
       {/* 3. Protected Advisor Routes */}
@@ -68,11 +74,37 @@ function App() {
         }
       >
         <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<div>Advisor Dashboard Content</div>} />
+        <Route path="dashboard" element={<AdvisorDashboardHome />} />
+        <Route path="register-child" element={<div>Register Child Component</div>} />
+        <Route path="measurements" element={<MeasurementsPage />} />
+        <Route path="records" element={<div>My Sector Records Component</div>} />
       </Route>
 
-      {/* 4. Global Redirects */}
-      <Route path="/" element={<Navigate to="/auth/signin" replace />} />
+      {/* 4. Protected Parent Routes */}
+      <Route
+        path="/parent"
+        element={
+          role === 'parent' ? (
+            <DefaultLayout />
+          ) : (
+            <Navigate to="/auth/signin" replace />
+          )
+        }
+      >
+        <Route index element={<Navigate to="dashboard" replace />} />
+        <Route path="dashboard" element={<ParentDashboardHome />} />
+      </Route>
+
+      {/* 5. Global Redirects */}
+      <Route
+        path="/"
+        element={
+          !role ? <Navigate to="/auth/signin" replace /> :
+            role === 'admin' ? <Navigate to="/admin" replace /> :
+              role === 'advisor' ? <Navigate to="/advisor" replace /> :
+                <Navigate to="/parent" replace />
+        }
+      />
       <Route path="*" element={<Navigate to="/auth/signin" replace />} />
     </Routes>
   );
