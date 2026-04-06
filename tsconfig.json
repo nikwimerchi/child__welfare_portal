@@ -1,4 +1,5 @@
 {
+    "$schema": "https://json.schemastore.org/tsconfig",
     "compilerOptions": {
         "target": "ESNext",
         "useDefineForClassFields": true,
@@ -21,16 +22,12 @@
         "jsx": "react-jsx",
         "paths": {
             "@/*": [
-                "./*"
+                "./src/*"
             ]
         }
     },
     "include": [
         "src",
-        "pages",
-        "utils",
-        "App.tsx",
-        "PageTitle.tsx",
         "vite-env.d.ts"
     ],
     "exclude": [
