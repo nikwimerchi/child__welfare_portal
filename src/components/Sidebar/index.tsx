@@ -1,3 +1,4 @@
+/* src/components/Sidebar/index.tsx */
 import React, { useEffect, useRef, useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
@@ -14,10 +15,10 @@ interface SidebarProps {
   setIsMobileMenuOpen: (arg: boolean) => void;
 }
 
-type SidebarRoleComponent = React.FC<{
+export type SidebarRoleComponentProps = {
   sidebarExpanded: boolean;
   setSidebarExpanded: (arg: boolean) => void;
-}>;
+};
 
 const Sidebar = ({ 
   sidebarExpanded, 
@@ -29,7 +30,7 @@ const Sidebar = ({
   const trigger = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
 
-  const roleComponents: Record<string, SidebarRoleComponent> = useMemo(() => ({
+  const roleComponents: Record<string, React.FC<SidebarRoleComponentProps>> = useMemo(() => ({
     admin: AdminSideBar,
     advisor: AdvisorSideBar,
     parent: ParentSideBar,
@@ -47,47 +48,74 @@ const Sidebar = ({
     return () => document.removeEventListener('click', clickHandler);
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
 
+  useEffect(() => {
+    const keyHandler = ({ keyCode }: KeyboardEvent) => {
+      if (!isMobileMenuOpen || keyCode !== 27) return;
+      setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', keyHandler);
+    return () => document.removeEventListener('keydown', keyHandler);
+  }, [isMobileMenuOpen, setIsMobileMenuOpen]);
+
   return (
     <aside
       ref={sidebar}
       className={`absolute left-0 top-0 z-[9999] flex h-screen flex-col overflow-y-hidden bg-[#1C2434] transition-all duration-300 ease-linear lg:static lg:translate-x-0 ${
-        sidebarExpanded ? 'w-72.5' : 'lg:w-20' 
+        sidebarExpanded ? 'w-72.5' : 'lg:w-22.5' 
       } ${
-        isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
       }`}
     >
+      {/* SIDEBAR HEADER */}
       <div className={`flex items-center justify-between gap-2 px-6 py-5.5 lg:py-6.5 ${!sidebarExpanded && 'lg:justify-center lg:px-4'}`}>
         <NavLink to="/" className="text-xl font-bold text-white tracking-tight">
           {sidebarExpanded ? (
             <>CW<span className="text-[#3C50E0]">Portal</span></>
           ) : (
-            <span className="text-[#3C50E0] lg:text-2xl">CW</span>
+            <span className="text-[#3C50E0] lg:text-2xl font-black">CW</span>
           )}
         </NavLink>
 
         <button
           ref={trigger}
           onClick={() => setIsMobileMenuOpen(false)}
-          className="block lg:hidden text-white/60 hover:text-white"
+          className="block lg:hidden text-white/60 hover:text-white transition-colors"
+          aria-label="Close Sidebar"
         >
-          <BsArrowLeft size={20} />
+          <BsArrowLeft size={22} />
         </button>
       </div>
 
+      {/* NAV CONTENT */}
       <div className="no-scrollbar flex flex-col overflow-y-auto flex-1">
-        <nav className={`mt-5 py-4 px-4 lg:mt-9 ${sidebarExpanded ? 'lg:px-6' : 'lg:px-2'}`}>
+        <nav className={`mt-5 py-4 px-4 lg:mt-9 transition-all duration-300 ${sidebarExpanded ? 'lg:px-6' : 'lg:px-2'}`}>
           {ActiveSidebarContent ? (
             <ActiveSidebarContent
               sidebarExpanded={sidebarExpanded}
               setSidebarExpanded={setSidebarExpanded}
             />
           ) : (
-            <div className="px-4 py-2 text-sm text-white/30 italic">
-              Loading menu...
+
+            <div className="flex flex-col gap-4 px-4 py-2">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <div className="h-8 w-8 shrink-0 animate-pulse rounded bg-white/5"></div>
+                  {sidebarExpanded && <div className="h-4 w-full animate-pulse rounded bg-white/5"></div>}
+                </div>
+              ))}
             </div>
           )}
         </nav>
       </div>
+      
+      {/* SIDEBAR FOOTER */}
+      {sidebarExpanded && (
+        <div className="p-6 border-t border-white/5">
+          <p className="text-[10px] text-white/20 uppercase tracking-widest font-semibold">
+            &copy; 2026 CWPortal
+          </p>
+        </div>
+      )}
     </aside>
   );
 };
