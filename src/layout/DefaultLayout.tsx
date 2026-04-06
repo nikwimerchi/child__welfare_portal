@@ -1,27 +1,52 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import Header from '../components/Header/index';
 import Sidebar from '../components/Sidebar/index';
 
 const DefaultLayout = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState(true);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  useEffect(() => {
+    const stored = localStorage.getItem('sidebar-expanded');
+    setSidebarExpanded(stored === null ? true : stored === 'true');
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('sidebar-expanded', sidebarExpanded.toString());
+    if (sidebarExpanded) {
+      document.querySelector('body')?.classList.add('sidebar-expanded');
+    } else {
+      document.querySelector('body')?.classList.remove('sidebar-expanded');
+    }
+  }, [sidebarExpanded]);
 
   return (
-    // 'dark:bg-boxdark-2' provides the slightly lighter background for the overall app container
-    <div className="dark:bg-boxdark-2 dark:text-bodydark min-h-screen">
+    <div className="dark:bg-boxdark-2 dark:text-bodydark min-h-screen transition-colors duration-300">
       <div className="flex h-screen overflow-hidden">
-        {/* Sidebar: Controls the navigation links for Admin/Advisor */}
-        <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        <Sidebar 
+          sidebarExpanded={sidebarExpanded} 
+          setSidebarExpanded={setSidebarExpanded}
+          isMobileMenuOpen={isMobileMenuOpen}
+          setIsMobileMenuOpen={setIsMobileMenuOpen}
+        />
 
-        {/* Content Area */}
-        <div className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden">
-          {/* Header: This is where you should place your DarkModeSwitcher */}
-          <Header sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} />
+        {isMobileMenuOpen && (
+          <div
+            className="fixed inset-0 z-[998] bg-black/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden"
+            onClick={() => setIsMobileMenuOpen(false)}
+          />
+        )}
 
-          {/* Main Content */}
-          <main>
+        <div className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full">
+
+          <Header 
+            sidebarExpanded={sidebarExpanded} 
+            setSidebarExpanded={setSidebarExpanded}
+            setIsMobileMenuOpen={setIsMobileMenuOpen} 
+          />
+
+          <main className="flex-1 bg-gray-50 dark:bg-meta-4/10">
             <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
-              {/* This renders the child route components defined in App.tsx */}
               <Outlet />
             </div>
           </main>

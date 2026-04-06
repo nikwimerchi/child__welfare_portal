@@ -1,13 +1,21 @@
-import { useState, useRef, useEffect } from 'react';
+/* src/components/Header/index.tsx */
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BsList, BsPersonCircle, BsBoxArrowRight, BsChevronDown, BsPerson } from 'react-icons/bs';
 import { supabase } from '../../../utils/supabaseClient';
 import ThemeToggler from './ThemeToggler';
 
-const Header = (props: {
-  sidebarOpen: boolean | string | undefined;
-  setSidebarOpen: (arg0: boolean) => void;
-}) => {
+export interface HeaderProps {
+  sidebarExpanded: boolean;
+  setSidebarExpanded: (arg: boolean) => void;
+  setIsMobileMenuOpen: (arg: boolean) => void;
+}
+
+const Header = ({
+  sidebarExpanded,
+  setSidebarExpanded,
+  setIsMobileMenuOpen,
+}: HeaderProps) => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
 
@@ -38,30 +46,37 @@ const Header = (props: {
     navigate('/auth/signin');
   };
 
+  const handleToggleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (window.innerWidth < 1024) {
+      setIsMobileMenuOpen(true);
+    } else {
+      setSidebarExpanded(!sidebarExpanded);
+    }
+  };
+
   return (
     <header className="sticky top-0 z-999 flex w-full bg-white drop-shadow-1 dark:bg-boxdark dark:drop-shadow-none">
       <div className="flex flex-grow items-center justify-between px-4 py-4 shadow-2 md:px-6 2xl:px-11">
-
-        {/* Mobile Menu & Logo */}
-        <div className="flex items-center gap-2 sm:gap-4 lg:hidden">
+        
+        <div className="flex items-center gap-2 sm:gap-4">
           <button
-            onClick={(e) => {
-              e.stopPropagation();
-              props.setSidebarOpen(!props.sidebarOpen);
-            }}
-            className="z-99999 block rounded-sm border border-stroke bg-white p-1.5 shadow-sm dark:border-strokedark dark:bg-meta-4 lg:hidden"
+            onClick={handleToggleClick}
+            className="z-99999 lg:hidden block rounded-sm border border-stroke bg-white p-1.5 shadow-sm dark:border-strokedark dark:bg-meta-4"
           >
-            <BsList size={24} />
+            <BsList size={24} className="text-black dark:text-white" />
           </button>
+
           <Link className="block flex-shrink-0 lg:hidden" to="/">
-            <span className="text-xl font-bold text-black dark:text-white uppercase">CFWP</span>
+            <span className="text-xl font-bold text-black dark:text-white  tracking-tight">
+              CW<span className="text-primary">Portal</span>
+            </span>
           </Link>
         </div>
 
-        {/* Desktop Title */}
         <div className="hidden sm:block">
           <h2 className="text-title-sm font-semibold text-black dark:text-white uppercase tracking-wider">
-            Admin Dashboard
+            {sidebarExpanded ? 'Admin Dashboard' : 'Dashboard'}
           </h2>
         </div>
 
@@ -70,7 +85,6 @@ const Header = (props: {
             <ThemeToggler />
           </ul>
 
-          {/* User Profile Dropdown */}
           <div className="relative">
             <button
               ref={trigger}
@@ -90,12 +104,11 @@ const Header = (props: {
 
               <BsChevronDown className={`hidden fill-current sm:block duration-200 ${dropdownOpen ? 'rotate-180' : ''}`} />
             </button>
-
-            {/* Dropdown Menu */}
             <div
               ref={dropdown}
-              className={`absolute right-0 mt-4 flex w-62.5 flex-col rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark ${dropdownOpen ? 'block' : 'hidden'
-                }`}
+              className={`absolute right-0 mt-4 flex w-62.5 flex-col rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark ${
+                dropdownOpen ? 'block' : 'hidden'
+              }`}
             >
               <ul className="flex flex-col gap-5 border-b border-stroke px-6 py-7.5 dark:border-strokedark">
                 <li>
