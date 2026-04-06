@@ -13,7 +13,6 @@
         "strict": true,
         "forceConsistentCasingInFileNames": true,
         "module": "ESNext",
-        /* THE FIX: Use Bundler instead of Node */
         "moduleResolution": "Bundler",
         "allowImportingTsExtensions": true,
         "resolveJsonModule": true,
@@ -27,10 +26,16 @@
         }
     },
     "include": [
-        ".",
         "src",
         "pages",
+        "utils",
+        "App.tsx",
+        "PageTitle.tsx",
         "vite-env.d.ts"
+    ],
+    "exclude": [
+        "node_modules",
+        "dist"
     ],
     "references": [
         {
