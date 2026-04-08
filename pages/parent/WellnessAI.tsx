@@ -1,4 +1,3 @@
-/* src/pages/parent/WellnessAI.tsx */
 import React, { useState, useRef, useEffect } from 'react';
 import { BsSend, BsRobot, BsPerson, BsStars } from 'react-icons/bs';
 
@@ -9,7 +8,6 @@ const WellnessAI = () => {
     const [input, setInput] = useState('');
     const scrollRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll to latest message
     useEffect(() => {
         if (scrollRef.current) {
             scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
@@ -20,12 +18,10 @@ const WellnessAI = () => {
         e.preventDefault();
         if (!input.trim()) return;
 
-        // Add User Message
         const userMsg = { role: 'user', content: input };
         setMessages(prev => [...prev, userMsg]);
         setInput('');
 
-        // Mock AI Response (Replace with your actual API call)
         setTimeout(() => {
             setMessages(prev => [...prev, {
                 role: 'assistant',
@@ -36,7 +32,6 @@ const WellnessAI = () => {
 
     return (
         <div className="flex h-[calc(100vh-180px)] flex-col rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark">
-            {/* 1. Chat Header */}
             <div className="flex items-center justify-between border-b border-stroke px-6 py-4 dark:border-strokedark">
                 <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
@@ -51,7 +46,7 @@ const WellnessAI = () => {
                 </div>
             </div>
 
-            {/* 2. Message Area */}
+
             <div
                 ref={scrollRef}
                 className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 no-scrollbar"
@@ -74,7 +69,6 @@ const WellnessAI = () => {
                 ))}
             </div>
 
-            {/* 3. Input Bar */}
             <div className="border-t border-stroke p-4 dark:border-strokedark">
                 <form onSubmit={handleSend} className="relative flex items-center">
                     <input

@@ -1,6 +1,5 @@
-/* src/components/Sidebar/parent.tsx */
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   BsHeartPulse,
   BsGraphUpArrow,
@@ -11,26 +10,24 @@ import {
 } from 'react-icons/bs';
 
 interface ParentSideBarProps {
-  sidebarExpanded: boolean;
-  setSidebarExpanded: (arg: boolean) => void;
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (arg: boolean) => void;
+  onLogout?: () => void;
 }
 
 const ParentSideBar = ({
   isMobileMenuOpen,
-  setIsMobileMenuOpen
+  setIsMobileMenuOpen,
+  onLogout
 }: ParentSideBarProps) => {
-  const location = useLocation();
 
   const navLinkStyle = `group relative flex items-center gap-2.5 rounded-sm py-2 px-4 
     font-bold text-white/90 duration-300 ease-in-out hover:bg-white/10 hover:text-white`;
 
   const parentItems = [
-    { label: 'Health Summary', path: '/parent/dashboard', icon: <BsHeartPulse size={18} /> },
+    { label: 'Dashboard', path: '/parent/dashboard', icon: <BsHeartPulse size={18} /> },
     { label: 'Growth Progress', path: '/parent/growth', icon: <BsGraphUpArrow size={18} /> },
     { label: 'AI Assistant', path: '/parent/wellness-ai', icon: <BsChatLeftDots size={18} /> },
-    { label: 'My Profile', path: '/parent/settings', icon: <BsPersonGear size={18} /> },
   ];
 
   return (
@@ -44,12 +41,12 @@ const ParentSideBar = ({
           <h1 className="text-2xl font-bold text-white">
             CFW<span className="text-primary">Portal</span>
           </h1>
-          <p className="text-xs text-bodydark2">Parent Interface</p>
+
         </NavLink>
 
-        {/* Mobile Close Button */}
         <button
           onClick={() => setIsMobileMenuOpen(false)}
+          aria-label="Close sidebar"
           className="block lg:hidden text-white hover:text-primary transition-colors"
         >
           <BsArrowLeft size={24} />
@@ -75,12 +72,11 @@ const ParentSideBar = ({
                   >
                     {({ isActive }) => (
                       <>
-                        {/* 1. Active Selection Bar */}
+
                         {isActive && (
                           <span className="absolute left-0 top-0 h-full w-1 bg-primary rounded-r-sm"></span>
                         )}
 
-                        {/* 2. Icon (Primary blue when active, white/70 when inactive) */}
                         <span className={`transition-colors duration-200 ${isActive ? 'text-primary' : 'text-white/70 group-hover:text-white'
                           }`}>
                           {item.icon}
@@ -95,14 +91,6 @@ const ParentSideBar = ({
             </ul>
           </div>
         </nav>
-
-        {/* LOGOUT SECTION */}
-        <div className="mt-auto px-6 py-10">
-          <button className="flex items-center gap-2.5 font-medium text-bodydark1 duration-300 ease-in-out hover:text-white">
-            <BsBoxArrowRight size={20} />
-            Log Out
-          </button>
-        </div>
       </div>
     </aside>
   );

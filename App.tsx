@@ -1,8 +1,7 @@
-/* src/App.tsx */
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from './src/hooks/useAuth'; // Fixed path
-import DefaultLayout from './src/layout/DefaultLayout'; // Fixed path
+import { useAuth } from './src/hooks/useAuth';
+import DefaultLayout from './src/layout/DefaultLayout';
 
 // Admin Pages
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
@@ -15,7 +14,9 @@ import MeasurementsPage from './pages/admin/MeasurementsPage';
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
 
 // Parent Pages
-import ParentDashboardHome from './pages/parent/ParentDashboardHome'; // Import your component
+import ParentDashboardHome from './pages/parent/ParentDashboardHome';
+import WellnessAI from './pages/parent/WellnessAI';
+import Profile from './pages/Profile';
 
 // Auth Pages
 import SignIn from './pages/authentication/SignIn';
@@ -93,9 +94,12 @@ function App() {
       >
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<ParentDashboardHome />} />
+        <Route path="growth" element={<ParentDashboardHome />} />
+        <Route path="wellness-ai" element={<WellnessAI />} />
+        <Route path="settings" element={<Profile />} />
       </Route>
 
-      {/* 5. Global Redirects */}
+
       <Route
         path="/"
         element={

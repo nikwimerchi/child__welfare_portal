@@ -1,4 +1,5 @@
 /* src/components/Charts/GrowthChart.tsx */
+import { useMemo } from 'react';
 import {
     Chart as ChartJS,
     LinearScale,
@@ -8,6 +9,7 @@ import {
     Legend,
     ChartData,
     Point,
+    ChartOptions
 } from 'chart.js';
 import { Line } from 'react-chartjs-2';
 
@@ -41,13 +43,15 @@ const WHO_GIRLS_LAZ = {
     minus3SD: [43.6, 47.8, 51.0, 53.5, 55.6, 57.4, 58.9, 60.3, 61.7, 62.9, 64.1, 65.2, 66.3, 67.3, 68.3, 69.3, 70.3, 71.2, 72.1, 73.0, 73.9, 74.7, 75.5, 76.3, 77.1]
 };
 
+interface Measurement {
+    age_months: number;
+    weight: number;
+    height?: number;
+    recorded_at: string;
+}
+
 interface GrowthChartProps {
-    data: {
-        age_months: number;
-        weight: number;
-        height?: number;
-        recorded_at: string;
-    }[];
+    data: Measurement[];
     mode: 'weight' | 'height';
     sex?: 'male' | 'female';
 }
@@ -57,57 +61,57 @@ export const GrowthChart = ({ data, mode, sex = 'male' }: GrowthChartProps) => {
     const unit = isWeight ? 'kg' : 'cm';
     const labelPrefix = isWeight ? 'Weight' : 'Height';
 
-    // Select the correct standards dataset
-    const standards = isWeight
-        ? (sex === 'male' ? WHO_BOYS_WAZ : WHO_GIRLS_WAZ)
-        : (sex === 'male' ? WHO_BOYS_LAZ : WHO_GIRLS_LAZ);
+    const standards = useMemo(() => {
+        return isWeight
+            ? (sex === 'male' ? WHO_BOYS_WAZ : WHO_GIRLS_WAZ)
+            : (sex === 'male' ? WHO_BOYS_LAZ : WHO_GIRLS_LAZ);
+    }, [isWeight, sex]);
 
-    const mapToPoints = (arr: number[]): Point[] =>
-        arr.map((val, index) => ({ x: index, y: val }));
+    const chartData: ChartData<"line", Point[]> = useMemo(() => {
+        const mapToPoints = (arr: number[]): Point[] =>
+            arr.map((val, index) => ({ x: index, y: val }));
 
-    const chartData: ChartData<"line", Point[]> = {
-        datasets: [
-            {
-                label: 'WHO Median',
-                data: mapToPoints(standards.median),
-                borderColor: 'rgba(16, 185, 129, 0.4)',
-                borderWidth: 2,
-                pointRadius: 0,
-                fill: false,
-            },
-            {
-                label: '-2 SD (Underweight/Stunted)',
-                data: mapToPoints(standards.minus2SD),
-                borderColor: 'rgba(245, 158, 11, 0.5)',
-                borderDash: [5, 5],
-                pointRadius: 0,
-                fill: false,
-            },
-            {
-                label: '-3 SD (Severe)',
-                data: mapToPoints(standards.minus3SD),
-                borderColor: 'rgba(239, 68, 68, 0.5)',
-                borderDash: [2, 2],
-                pointRadius: 0,
-                fill: false,
-            },
-            // Patient data is last to ensure it renders on top (Chart.js draw order)
-            {
-                label: `Patient ${labelPrefix} (${unit})`,
-                data: data.map(m => ({
-                    x: m.age_months,
-                    y: isWeight ? m.weight : (m.height || 0)
-                })).sort((a, b) => a.x - b.x),
-                borderColor: sex === 'male' ? '#3C50E0' : '#E03C9B',
-                backgroundColor: sex === 'male' ? '#3C50E0' : '#E03C9B',
-                pointRadius: 6,
-                pointHoverRadius: 8,
-                tension: 0.3,
-            }
-        ],
-    };
+        return {
+            datasets: [
+                {
+                    label: 'WHO Median',
+                    data: mapToPoints(standards.median),
+                    borderColor: 'rgba(16, 185, 129, 0.4)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                },
+                {
+                    label: '-2 SD (MAM)',
+                    data: mapToPoints(standards.minus2SD),
+                    borderColor: 'rgba(245, 158, 11, 0.5)',
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                },
+                {
+                    label: '-3 SD (SAM)',
+                    data: mapToPoints(standards.minus3SD),
+                    borderColor: 'rgba(239, 68, 68, 0.5)',
+                    borderDash: [2, 2],
+                    pointRadius: 0,
+                },
+                {
+                    label: `Patient ${labelPrefix} (${unit})`,
+                    data: data
+                        .map((m: Measurement): Point => ({
+                            x: m.age_months,
+                            y: isWeight ? m.weight : (m.height || 0)
+                        }))
+                        .sort((a: Point, b: Point) => (a.x ?? 0) - (b.x ?? 0)),
+                    borderColor: sex === 'male' ? '#3C50E0' : '#E03C9B',
+                    backgroundColor: sex === 'male' ? '#3C50E0' : '#E03C9B',
+                    pointRadius: 6,
+                    tension: 0.3,
+                }
+            ],
+        };
+    }, [data, standards, isWeight, labelPrefix, unit, sex]);
 
-    const options = {
+    const options: ChartOptions<"line"> = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
@@ -117,7 +121,7 @@ export const GrowthChart = ({ data, mode, sex = 'male' }: GrowthChartProps) => {
             },
             tooltip: {
                 callbacks: {
-                    label: (context: any) => `${context.dataset.label}: ${context.parsed.y} ${unit}`
+                    label: (context) => `${context.dataset.label}: ${context.parsed.y} ${unit}`
                 }
             }
         },
@@ -136,7 +140,7 @@ export const GrowthChart = ({ data, mode, sex = 'male' }: GrowthChartProps) => {
                 suggestedMin: isWeight ? 2 : 40
             }
         }
-    };
+    }), [isWeight, labelPrefix, unit]);
 
     return (
         <div className="h-[400px] w-full bg-white p-4 rounded-xl border border-stroke dark:border-strokedark dark:bg-boxdark">
