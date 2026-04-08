@@ -26,7 +26,11 @@ const DefaultLayout = () => {
     document.body.style.overflow = isMobileMenuOpen ? 'hidden' : 'unset';
   }, [isMobileMenuOpen]);
 
-  if (loading) return null;
+  if (loading) return (
+    <div className="flex h-screen items-center justify-center bg-white dark:bg-boxdark">
+      <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
+    </div>
+  );
 
   const renderSidebar = () => {
     const sharedProps = {
@@ -51,7 +55,7 @@ const DefaultLayout = () => {
   return (
     <div className="dark:bg-boxdark-2 dark:text-bodydark min-h-screen transition-colors duration-300">
       <div className="flex h-screen overflow-hidden">
-
+        {/* 1. Sidebar remains at z-999 (standard for this template) */}
         {renderSidebar()}
 
         {/* Mobile Overlay */}
@@ -62,12 +66,17 @@ const DefaultLayout = () => {
           />
         )}
 
-        <div className="relative flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full bg-gray-50 dark:bg-meta-4/10">
-          <Header
-            sidebarExpanded={sidebarExpanded}
-            setSidebarExpanded={setSidebarExpanded}
-            setIsMobileMenuOpen={setIsMobileMenuOpen}
-          />
+        {/* 2. Main Content Wrapper: z-index adjusted to keep Header dropdowns on top */}
+        <div className="relative z-1 flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full bg-gray-50 dark:bg-meta-4/10">
+          
+          {/* 3. Header: Pinned to z-50 to ensure dropdowns clear the <main> content */}
+          <div className="sticky top-0 z-50">
+            <Header
+              sidebarExpanded={sidebarExpanded}
+              setSidebarExpanded={setSidebarExpanded}
+              setIsMobileMenuOpen={setIsMobileMenuOpen}
+            />
+          </div>
 
           <main className="flex-1 transition-all duration-300 ease-in-out">
             <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">

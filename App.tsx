@@ -1,3 +1,4 @@
+/* src/App.tsx */
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './src/hooks/useAuth';
@@ -40,9 +41,15 @@ function App() {
 
   return (
     <Routes>
-      {/* 1. Public Routes */}
-      <Route path="/auth/signin" element={<SignIn />} />
-      <Route path="/auth/signup" element={<SignUp />} />
+      {/* 1. Public Routes - Prevent logged-in users from seeing signin/signup */}
+      <Route 
+        path="/auth/signin" 
+        element={role ? <Navigate to={`/${role}`} replace /> : <SignIn />} 
+      />
+      <Route 
+        path="/auth/signup" 
+        element={role ? <Navigate to={`/${role}`} replace /> : <SignUp />} 
+      />
 
       {/* 2. Protected Admin Routes */}
       <Route
@@ -61,6 +68,7 @@ function App() {
         <Route path="parents/list" element={<AdminParentList />} />
         <Route path="children/records" element={<AdminChildRecords />} />
         <Route path="measurements" element={<MeasurementsPage />} />
+        <Route path="profile" element={<Profile />} />
       </Route>
 
       {/* 3. Protected Advisor Routes */}
@@ -70,7 +78,7 @@ function App() {
           role === 'advisor' ? (
             <DefaultLayout />
           ) : (
-            <Navigate to="/auth/signin" replace />
+            <Navigate to="/auth/signin" state={{ from: pathname }} replace />
           )
         }
       >
@@ -79,6 +87,7 @@ function App() {
         <Route path="register-child" element={<div>Register Child Component</div>} />
         <Route path="measurements" element={<MeasurementsPage />} />
         <Route path="records" element={<div>My Sector Records Component</div>} />
+        <Route path="profile" element={<Profile />} />
       </Route>
 
       {/* 4. Protected Parent Routes */}
@@ -88,7 +97,7 @@ function App() {
           role === 'parent' ? (
             <DefaultLayout />
           ) : (
-            <Navigate to="/auth/signin" replace />
+            <Navigate to="/auth/signin" state={{ from: pathname }} replace />
           )
         }
       >
@@ -96,20 +105,23 @@ function App() {
         <Route path="dashboard" element={<ParentDashboardHome />} />
         <Route path="growth" element={<ParentDashboardHome />} />
         <Route path="wellness-ai" element={<WellnessAI />} />
-        <Route path="settings" element={<Profile />} />
+        <Route path="profile" element={<Profile />} />
       </Route>
 
-
+      {/* 5. Global Entry Redirect */}
       <Route
         path="/"
         element={
-          !role ? <Navigate to="/auth/signin" replace /> :
-            role === 'admin' ? <Navigate to="/admin" replace /> :
-              role === 'advisor' ? <Navigate to="/advisor" replace /> :
-                <Navigate to="/parent" replace />
+          !role ? (
+            <Navigate to="/auth/signin" replace />
+          ) : (
+            <Navigate to={`/${role}/dashboard`} replace />
+          )
         }
       />
-      <Route path="*" element={<Navigate to="/auth/signin" replace />} />
+
+      {/* Catch-all */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
