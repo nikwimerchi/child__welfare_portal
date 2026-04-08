@@ -4,6 +4,7 @@ import { supabase } from '../../utils/supabaseClient';
 interface AuthContextType {
   user: any | null;
   role: string | null;
+  profile: any | null;
   loading: boolean;
   signOut: () => Promise<void>;
 }
@@ -13,14 +14,15 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<any | null>(null);
   const [role, setRole] = useState<string | null>(null);
+  const [profile, setProfile] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUserRole = async (userId: string) => {
-    console.log("Auth: Fetching role for UID:", userId);
+  const fetchUserRoleAndProfile = async (userId: string) => {
+    console.log("Auth: Fetching role and profile for UID:", userId);
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('role')
+        .select('*')
         .eq('id', userId)
         .maybeSingle();
 
@@ -29,15 +31,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         throw error;
       }
 
-      if (!data) {
-        console.warn("Auth: No profile row found for this UID. Ensure profiles table has a matching ID.");
+      if (data) {
+        console.log("Auth: Role assigned:", data.role);
+        setRole(data.role);
+        setProfile(data);
+      } else {
+        console.warn("Auth: No profile found.");
+        setRole(null);
+        setProfile(null);
       }
-
-      console.log("Auth: Role assigned:", data?.role || 'none');
-      setRole(data?.role || null);
     } catch (err: any) {
-      console.error("Auth: Error in fetchUserRole:", err.message);
+      console.error("Auth: Error in fetchUserRoleAndProfile:", err.message);
       setRole(null);
+      setProfile(null);
     } finally {
       setLoading(false);
     }
@@ -51,9 +57,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       if (session && isMounted) {
         setUser(session.user);
-        await fetchUserRole(session.user.id);
+        await fetchUserRoleAndProfile(session.user.id);
       } else if (isMounted) {
-        console.log("Auth: No active session found.");
         setLoading(false);
       }
     };
@@ -62,13 +67,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log("Auth Event Triggered:", event);
         if (session && isMounted) {
           setUser(session.user);
-          await fetchUserRole(session.user.id);
+          await fetchUserRoleAndProfile(session.user.id);
         } else if (isMounted) {
           setUser(null);
           setRole(null);
+          setProfile(null);
           setLoading(false);
         }
       }
@@ -81,12 +86,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const signOut = async () => {
-    setLoading(true);
-    await supabase.auth.signOut();
+    try {
+      setLoading(true);
+      await supabase.auth.signOut();
+      setUser(null);
+      setRole(null);
+      setProfile(null);
+    } catch (error) {
+      console.error("Logout error:", error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ user, role, loading, signOut }}>
+    <AuthContext.Provider value={{ user, role, profile, loading, signOut }}>
       {children}
     </AuthContext.Provider>
   );

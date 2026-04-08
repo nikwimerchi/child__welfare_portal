@@ -17,6 +17,8 @@ interface SidebarProps {
 export type SidebarRoleComponentProps = {
   sidebarExpanded: boolean;
   setSidebarExpanded: (arg: boolean) => void;
+  isMobileMenuOpen: boolean;
+  setIsMobileMenuOpen: (arg: boolean) => void;
 };
 
 const Sidebar = ({
@@ -60,8 +62,7 @@ const Sidebar = ({
     <aside
       ref={sidebar}
       className={`absolute left-0 top-0 z-[9999] flex h-screen flex-col overflow-y-hidden bg-[#1C2434] transition-all duration-300 ease-linear lg:static lg:translate-x-0 ${sidebarExpanded ? 'w-72.5' : 'lg:w-22.5'
-        } ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
-        }`}
+        } ${isMobileMenuOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
     >
       <div className={`flex items-center justify-between gap-2 px-6 py-5.5 lg:py-6.5 ${!sidebarExpanded && 'lg:justify-center lg:px-4'}`}>
         <NavLink to="/" className="text-xl font-bold text-white tracking-tight">
@@ -88,9 +89,10 @@ const Sidebar = ({
             <ActiveSidebarContent
               sidebarExpanded={sidebarExpanded}
               setSidebarExpanded={setSidebarExpanded}
+              isMobileMenuOpen={isMobileMenuOpen}
+              setIsMobileMenuOpen={setIsMobileMenuOpen}
             />
           ) : (
-
             <div className="flex flex-col gap-4 px-4 py-2">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="flex items-center gap-3">
@@ -103,7 +105,6 @@ const Sidebar = ({
         </nav>
       </div>
 
-      {/* SIDEBAR FOOTER */}
       {sidebarExpanded && (
         <div className="p-6 border-t border-white/5">
           <p className="text-[10px] text-white/20 uppercase tracking-widest font-semibold">
