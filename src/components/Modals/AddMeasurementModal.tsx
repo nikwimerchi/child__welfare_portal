@@ -2,176 +2,150 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { supabase } from '../../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
-import { BsXLg, BsCalculator } from 'react-icons/bs';
+import { BsXLg, BsExclamationTriangleFill, BsCheckCircleFill } from 'react-icons/bs';
 
-interface AddMeasurementModalProps {
-  isOpen: boolean;
-  child: any | null; // Pre-selected child from the table
-  onClose: () => void;
-  onSuccess: () => void;
-}
-
-const AddMeasurementModal = ({ isOpen, child, onClose, onSuccess }: AddMeasurementModalProps) => {
+const AddMeasurementModal = ({ isOpen, child, onClose, onSuccess }: any) => {
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
+  const [muac, setMuac] = useState('');
+  const [history, setHistory] = useState<any[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Reset form when modal opens/closes
+  // Fetch last measurement to calculate trends in real-time
   useEffect(() => {
-    if (!isOpen) {
-      setWeight('');
-      setHeight('');
+    if (isOpen && child?.id) {
+      supabase.from('measurements')
+        .select('weight, height, recorded_at')
+        .eq('child_id', child.id)
+        .order('recorded_at', { ascending: false })
+        .limit(1)
+        .then(({ data }) => setHistory(data || []));
     }
-  }, [isOpen]);
+  }, [isOpen, child]);
 
-  const bmi = useMemo(() => {
-    const w = parseFloat(weight);
-    const h = parseFloat(height);
-    if (!w || !h || h <= 0) return "0.00";
+  // MUAC-based Triage Status
+  const triage = useMemo(() => {
+    const m = parseFloat(muac);
+    if (!m) return { label: 'Incomplete', color: 'text-body', bg: 'bg-gray-100' };
+    if (m < 11.5) return { label: 'SAM', color: 'text-red-500', bg: 'bg-red-500/10' };
+    if (m < 12.5) return { label: 'MAM', color: 'text-orange-500', bg: 'bg-orange-500/10' };
+    return { label: 'Healthy', color: 'text-meta-3', bg: 'bg-meta-3/10' };
+  }, [muac]);
 
-    const heightInMeters = h / 100;
-    const result = w / (heightInMeters * heightInMeters);
-    return result.toFixed(2);
-  }, [weight, height]);
+  // Clinical Alerts: Weight loss and Height measurement validation
+  const alerts = useMemo(() => {
+    const messages = [];
+    const currW = parseFloat(weight);
+    const currH = parseFloat(height);
+    const lastRecord = history[0];
+
+    if (lastRecord) {
+      // Alert on >5% weight loss
+      const wChange = ((currW - lastRecord.weight) / lastRecord.weight) * 100;
+      if (currW && wChange <= -5) messages.push(`Severe Weight Loss: ${Math.abs(wChange).toFixed(1)}%`);
+
+      // Alert on negative height growth (likely measurement error)
+      if (currH && currH < lastRecord.height) messages.push(`Height error: Lower than previous (${lastRecord.height}cm)`);
+    }
+    return messages;
+  }, [weight, height, history]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!child) {
-      toast.error("No child selected. Please try again from the measurements list.");
-      return;
-    }
-
-    const wNum = parseFloat(weight);
-    const hNum = parseFloat(height);
-
-    // Basic range validation
-    if (wNum < 0.5 || wNum > 150) return toast.error("Please enter a valid weight (0.5kg - 150kg)");
-    if (hNum < 30 || hNum > 250) return toast.error("Please enter a valid height (30cm - 250cm)");
-
     setIsSubmitting(true);
-    try {
-      const { error } = await supabase
-        .from('measurements')
-        .insert([{
-          child_id: child.id,
-          weight: wNum,
-          height: hNum,
-          bmi: parseFloat(bmi), // Store the calculated BMI
-          sex: child.sex,
-          age_months: child.age_months,
-          recorded_at: new Date().toISOString()
-        }]);
 
-      if (error) throw error;
-      
-      toast.success(`Measurement saved for ${child.first_name}`);
+    const { error } = await supabase.from('measurements').insert([{
+      child_id: child.id,
+      weight: parseFloat(weight),
+      height: parseFloat(height),
+      muac: parseFloat(muac),
+      status: triage.label,
+      age_months: child.age_months, // Required for GrowthChart X-axis
+      recorded_at: new Date().toISOString()
+    }]);
+
+    if (!error) {
+      toast.success("Triage Record Saved");
       onSuccess();
-    } catch (err: any) {
-      console.error("Save error:", err);
-      toast.error(err.message || "Failed to save measurement");
-    } finally {
-      setIsSubmitting(false);
+      // Reset local state
+      setWeight('');
+      setHeight('');
+      setMuac('');
+    } else {
+      toast.error("Failed to save record");
+      console.error(error);
     }
+    setIsSubmitting(false);
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div 
-        className="w-full max-w-lg rounded-xl bg-white shadow-2xl dark:bg-boxdark overflow-hidden animate-in fade-in zoom-in duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="border-b border-stroke py-4 px-6 dark:border-strokedark flex items-center justify-between bg-gray-50 dark:bg-meta-4/20">
+    <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <div className="w-full max-w-lg rounded-xl bg-white dark:bg-boxdark shadow-2xl overflow-hidden border border-stroke dark:border-strokedark">
+        <div className="p-6 border-b border-stroke dark:border-strokedark flex justify-between items-center bg-gray-50 dark:bg-meta-4/20">
           <div>
-            <h3 className="font-bold text-black dark:text-white">
-              Add Triage Entry
-            </h3>
-            <p className="text-xs text-body">
-              {child ? `Recording for: ${child.first_name} ${child.last_name}` : "Manual Entry"}
-            </p>
+            <h3 className="font-bold text-lg text-black dark:text-white">New Triage Session</h3>
+            <p className="text-xs text-body uppercase font-medium">{child?.first_name} {child?.last_name} • {child?.sex}</p>
           </div>
-          <button 
-            onClick={onClose} 
-            className="text-body hover:text-danger transition-colors p-1"
-          >
-            <BsXLg size={18} />
-          </button>
+          <button onClick={onClose} className="hover:text-danger transition-colors p-2"><BsXLg /></button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 flex flex-col gap-6">
-          
-          {/* Quick Metrics Dashboard */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-lg border border-stroke bg-gray-2 p-4 dark:border-strokedark dark:bg-meta-4">
-              <span className="text-[10px] uppercase font-bold text-body tracking-wider">Calculated BMI</span>
-              <div className="flex items-center gap-2">
-                <BsCalculator className="text-primary" />
-                <p className={`text-2xl font-black ${parseFloat(bmi) > 0 ? 'text-primary' : 'text-slate-300'}`}>
-                  {bmi}
-                </p>
-              </div>
+        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {/* Real-time Alerts */}
+          {alerts.length > 0 && (
+            <div className="space-y-2">
+              {alerts.map((msg, i) => (
+                <div key={i} className="p-3 bg-red-50 text-red-700 rounded-lg flex items-center gap-2 font-bold text-xs border border-red-100">
+                  <BsExclamationTriangleFill className="shrink-0" /> {msg}
+                </div>
+              ))}
             </div>
-            <div className="rounded-lg border border-stroke bg-gray-2 p-4 dark:border-strokedark dark:bg-meta-4">
-              <span className="text-[10px] uppercase font-bold text-body tracking-wider">Sector/Area</span>
-              <p className="text-lg font-bold text-black dark:text-white truncate">
-                {child?.sector || "N/A"}
+          )}
+
+          {/* Status Dashboards */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className={`p-4 rounded-lg border border-stroke transition-colors ${triage.bg}`}>
+              <span className="text-[10px] uppercase font-bold text-body block mb-1">Calculated Status</span>
+              <p className={`text-xl font-black ${triage.color}`}>{triage.label}</p>
+            </div>
+            <div className="p-4 rounded-lg border border-stroke bg-gray-2 dark:bg-meta-4/50">
+              <span className="text-[10px] uppercase font-bold text-body block mb-1">Last Height</span>
+              <p className="text-xl font-black text-black dark:text-white">
+                {history[0]?.height ? `${history[0].height} cm` : '--'}
               </p>
             </div>
           </div>
 
-          {/* Inputs */}
+          {/* Form Inputs */}
           <div className="space-y-4">
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-black dark:text-white">
-                Weight <span className="font-normal text-body">(kg)</span>
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                placeholder="0.00"
-                className="w-full rounded-lg border-[1.5px] border-stroke bg-transparent py-3 px-5 font-medium outline-none transition focus:border-primary active:border-primary disabled:cursor-default disabled:bg-whiter dark:border-form-strokedark dark:bg-form-input dark:focus:border-primary"
-                required
-              />
+            <div className="relative">
+              <label className="text-xs font-bold text-body mb-1 block">Current Weight (kg)</label>
+              <input type="number" step="0.01" value={weight} onChange={e => setWeight(e.target.value)} placeholder="0.00" className="w-full p-3 border border-stroke dark:border-strokedark rounded-lg bg-transparent focus:border-primary outline-none transition" required />
             </div>
 
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-black dark:text-white">
-                Height <span className="font-normal text-body">(cm)</span>
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={height}
-                onChange={(e) => setHeight(e.target.value)}
-                placeholder="0.0"
-                className="w-full rounded-lg border-[1.5px] border-stroke bg-transparent py-3 px-5 font-medium outline-none transition focus:border-primary active:border-primary dark:border-form-strokedark dark:bg-form-input dark:focus:border-primary"
-                required
-              />
+            <div className="relative">
+              <label className="text-xs font-bold text-body mb-1 block">Current Height / Length (cm)</label>
+              <input type="number" step="0.1" value={height} onChange={e => setHeight(e.target.value)} placeholder="0.0" className="w-full p-3 border border-stroke dark:border-strokedark rounded-lg bg-transparent focus:border-primary outline-none transition" required />
+            </div>
+
+            <div className="relative">
+              <label className="text-xs font-bold text-body mb-1 block">MUAC (cm)</label>
+              <input type="number" step="0.1" value={muac} onChange={e => setMuac(e.target.value)} placeholder="0.0" className="w-full p-3 border border-stroke dark:border-strokedark rounded-lg bg-transparent focus:border-primary outline-none transition" required />
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex items-center gap-4 mt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-lg border border-stroke py-3 px-6 font-medium text-black transition hover:bg-gray-100 dark:border-strokedark dark:text-white dark:hover:bg-meta-4"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || !child}
-              className="flex-1 rounded-lg bg-primary py-3 px-6 font-medium text-white transition hover:bg-opacity-90 disabled:bg-slate-400 shadow-md active:scale-95"
-            >
-              {isSubmitting ? 'Processing...' : 'Save Record'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full bg-primary hover:bg-opacity-90 text-white py-4 rounded-lg font-bold shadow-lg transition-all flex items-center justify-center gap-2 disabled:bg-opacity-50"
+          >
+            {isSubmitting ? (
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            ) : (
+              <><BsCheckCircleFill /> Save Triage Record</>
+            )}
+          </button>
         </form>
       </div>
     </div>
