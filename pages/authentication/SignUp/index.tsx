@@ -537,7 +537,6 @@ const SignUp: React.FC = () => {
                 ) : (
                   <>
                     <span>Create Account</span>
-                    <ArrowRight size={20} />
                   </>
                 )}
               </button>

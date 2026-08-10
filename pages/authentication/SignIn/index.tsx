@@ -385,7 +385,6 @@ const SignIn: React.FC = () => {
                 ) : (
                   <>
                     <span>Sign In</span>
-                    <ArrowRight size={20} />
                   </>
                 )}
               </button>

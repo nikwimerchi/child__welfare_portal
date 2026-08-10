@@ -1,81 +1,174 @@
-export interface LMS {
-  L: number;
-  M: number;
-  S: number;
+/* src/utils/growthLogic.ts */
+
+export interface WHOReference {
+  sex: 'Male' | 'Female';
+  age_months: number;
+  height: number;
+  l: number;
+  m: number;
+  s: number;
 }
 
-export interface Measurement {
-  whz_score: number;
-  recorded_at: string;
-  status?: string;
+export interface GrowthStatus {
+  whz: number;
+  waz: number;
+  haz: number;
+  bmi: number;
+  status: 'SAM' | 'MAM' | 'NORMAL' | 'PENDING';
+  muac_status: 'SAM' | 'MAM' | 'NORMAL';
+  age_months: number;
 }
-
 
 export interface GrowthTrend {
   deltaZ: number;
-  status: 'improving' | 'deteriorating' | 'stable';
+  direction: 'improving' | 'declining' | 'stable';
   color: string;
-  icon: string;
+  label: string;
 }
 
 /**
- * Calculates the WHO Z-score with linear correction for extreme values (<-3 or >3).
+ * Calculate Z-score using the LMS method
+ * Z = ((value / M)^L - 1) / (L * S)
  */
-export const calculateZScore = (value: number, lms: LMS): number => {
-  const { L, M, S } = lms;
-  const zScore = (Math.pow(value / M, L) - 1) / (L * S);
+export const calculateZScore = (
+  value: number,
+  l: number,
+  m: number,
+  s: number
+): number => {
+  if (!value || !m || !l || !s) return 0;
 
-  if (Math.abs(zScore) <= 3) return Number(zScore.toFixed(2));
-
-  const zBoundary = zScore > 0 ? 3 : -3;
-  const zNearBoundary = zScore > 0 ? 2 : -2;
-  const valBoundary = M * Math.pow(1 + L * S * zBoundary, 1 / L);
-  const valNearBoundary = M * Math.pow(1 + L * S * zNearBoundary, 1 / L);
-
-  const sdDistance = Math.abs(valBoundary - valNearBoundary);
-  const adjustedZ = zBoundary + (value - valBoundary) / sdDistance;
-
-  return Number(adjustedZ.toFixed(2));
+  try {
+    if (Math.abs(l) < 0.001) {
+      // Box-Cox transformation with L=0 (log transformation)
+      return Math.log(value / m) / s;
+    }
+    return (Math.pow(value / m, l) - 1) / (l * s);
+  } catch (error) {
+    console.error('Error calculating Z-score:', error);
+    return 0;
+  }
 };
 
 /**
- * Calculates BMI: weight (kg) / height (m)^2
+ * Calculate BMI
+ * BMI = weight / (height in meters)^2
  */
-export const calculateBMI = (weight: number, heightInCm: number): number => {
-  if (!weight || !heightInCm) return 0;
-  const bmi = weight / (Math.pow(heightInCm / 100, 2));
-  return Number(bmi.toFixed(2));
+export const calculateBMI = (weight: number, height: number): number => {
+  if (!weight || !height || height <= 0) return 0;
+  const heightInMeters = height / 100;
+  return weight / (heightInMeters * heightInMeters);
 };
 
 /**
- * Triage Helper based on Rwandan 'Ifishi' standards.
+ * Calculate age in months from date of birth
  */
-export const getClinicalStatus = (whz: number, muac: number) => {
-  if (whz < -3 || muac < 115) return { label: 'SAM', color: 'text-red-500' };
-  if (whz < -2 || (muac >= 115 && muac <= 125)) return { label: 'MAM', color: 'text-yellow-500' };
-  return { label: 'Normal', color: 'text-green-500' };
+export const calculateAgeInMonths = (dob: string): number => {
+  if (!dob) return 0;
+  const birthDate = new Date(dob);
+  const today = new Date();
+  const months = (today.getFullYear() - birthDate.getFullYear()) * 12;
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+  return months + monthDiff;
 };
 
 /**
- * Compares current vs previous visit to track recovery direction.
- * Updated to accept Measurement objects for consistency with MeasurementsPage.
+ * Get clinical status based on WHZ and MUAC
  */
-export const calculateTrend = (
-  current: Measurement,
-  previous?: Measurement
+export const getClinicalStatus = (
+  whz: number,
+  muac: number
+): { status: 'SAM' | 'MAM' | 'NORMAL'; muac_status: 'SAM' | 'MAM' | 'NORMAL' } => {
+  let status: 'SAM' | 'MAM' | 'NORMAL' = 'NORMAL';
+  let muac_status: 'SAM' | 'MAM' | 'NORMAL' = 'NORMAL';
+
+  // WHZ-based classification
+  if (whz < -3) {
+    status = 'SAM';
+  } else if (whz < -2) {
+    status = 'MAM';
+  } else {
+    status = 'NORMAL';
+  }
+
+  // MUAC-based classification
+  if (muac < 115) {
+    muac_status = 'SAM';
+  } else if (muac < 125) {
+    muac_status = 'MAM';
+  } else {
+    muac_status = 'NORMAL';
+  }
+
+  // Overall status: take the more severe classification
+  if (status === 'SAM' || muac_status === 'SAM') {
+    return { status: 'SAM', muac_status };
+  } else if (status === 'MAM' || muac_status === 'MAM') {
+    return { status: 'MAM', muac_status };
+  }
+
+  return { status: 'NORMAL', muac_status };
+};
+
+/**
+ * Calculate growth trend between two measurements
+ */
+export const calculateGrowthTrend = (
+  current: any,
+  previous: any | null
 ): GrowthTrend => {
   if (!previous) {
-    return { deltaZ: 0, status: 'stable', color: 'text-gray-400', icon: '—' };
+    return {
+      deltaZ: 0,
+      direction: 'stable',
+      color: 'text-gray-400',
+      label: 'First measurement'
+    };
   }
 
-  const deltaZ = Number((current.whz_score - previous.whz_score).toFixed(2));
+  const deltaZ = (current.whz_score || 0) - (previous.whz_score || 0);
+  const direction = deltaZ > 0.1 ? 'improving' : deltaZ < -0.1 ? 'declining' : 'stable';
+  const color = direction === 'improving'
+    ? 'text-green-500'
+    : direction === 'declining'
+      ? 'text-red-500'
+      : 'text-gray-400';
+  const label = direction === 'improving'
+    ? 'Improving'
+    : direction === 'declining'
+      ? 'Declining'
+      : 'Stable';
 
-  if (deltaZ > 0.1) {
-    return { deltaZ, status: 'improving', color: 'text-green-500', icon: '↑' };
-  }
-  if (deltaZ < -0.1) {
-    return { deltaZ, status: 'deteriorating', color: 'text-red-500', icon: '↓' };
-  }
+  return { deltaZ, direction, color, label };
+};
 
-  return { deltaZ, status: 'stable', color: 'text-yellow-500', icon: '→' };
+/**
+ * Check if child is under 5 years (60 months)
+ */
+export const isUnderFive = (ageMonths: number): boolean => {
+  return ageMonths < 60;
+};
+
+/**
+ * Get WHO classification for age group
+ */
+export const getAgeGroup = (ageMonths: number): string => {
+  if (ageMonths < 6) return '0-5 months';
+  if (ageMonths < 12) return '6-11 months';
+  if (ageMonths < 24) return '12-23 months';
+  if (ageMonths < 36) return '24-35 months';
+  if (ageMonths < 48) return '36-47 months';
+  if (ageMonths < 60) return '48-59 months';
+  return '60+ months';
+};
+
+/**
+ * Get WHO growth stage
+ */
+export const getGrowthStage = (ageMonths: number): string => {
+  if (ageMonths < 12) return 'Infant';
+  if (ageMonths < 24) return 'Toddler';
+  if (ageMonths < 36) return 'Early Childhood';
+  if (ageMonths < 60) return 'Preschool';
+  return 'School Age';
 };
