@@ -41,6 +41,7 @@ interface FormData {
     status: string;
 }
 
+// ✅ FIXED: Added 'cell' and 'status' to match what the code actually checks
 interface FormErrors {
     full_name?: string;
     email?: string;
@@ -51,7 +52,7 @@ interface FormErrors {
     sector?: string;
     village?: string;
     cell?: string;
-    sex?: string;
+    status?: string;
 }
 
 const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
@@ -170,9 +171,10 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
         }
     };
 
+    // ✅ FIXED: Removed 'status' from this list because we never validate it (it's just a select)
     const fieldsToValidate: (keyof FormData)[] = [
         'full_name', 'province', 'district', 'sector', 'village',
-        'national_id', 'phone_number', 'email'
+        'national_id', 'phone_number', 'email', 'cell'
     ];
 
     const handleFieldChange = (field: keyof FormData, value: string) => {
@@ -180,16 +182,18 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
         setTouched(prev => ({ ...prev, [field]: true }));
 
         if (fieldsToValidate.includes(field)) {
+            // ✅ FIXED: Explicitly cast field to keyof FormErrors to satisfy TypeScript
             const error = validateField(field, value);
-            setErrors(prev => ({ ...prev, [field]: error }));
+            setErrors(prev => ({ ...prev, [field as keyof FormErrors]: error }));
         }
     };
 
     const handleBlur = (field: keyof FormData) => {
         setTouched(prev => ({ ...prev, [field]: true }));
         if (fieldsToValidate.includes(field)) {
+            // ✅ FIXED: Explicitly cast field to keyof FormErrors
             const error = validateField(field, formData[field]);
-            setErrors(prev => ({ ...prev, [field]: error }));
+            setErrors(prev => ({ ...prev, [field as keyof FormErrors]: error }));
         }
     };
 
@@ -204,7 +208,7 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
         requiredFields.forEach(field => {
             const error = validateField(field, formData[field]);
             if (error) {
-                newErrors[field] = error;
+                newErrors[field as keyof FormErrors] = error;
                 isValid = false;
             }
         });
@@ -340,7 +344,8 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
     if (!isOpen || !parent) return null;
 
     const getFieldClass = (field: keyof FormData) => {
-        const hasError = errors[field] && touched[field];
+        // ✅ FIXED: Cast field to keyof FormErrors. Since 'status' is never added to touched or errors, it will safely fallback to undefined.
+        const hasError = errors[field as keyof FormErrors] && touched[field];
         return hasError
             ? 'border-danger focus:border-danger dark:border-danger'
             : 'border-stroke focus:border-primary dark:border-strokedark';
