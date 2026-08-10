@@ -41,7 +41,6 @@ interface FormData {
     status: string;
 }
 
-// ✅ FIXED: Added 'cell' and 'status' to match what the code actually checks
 interface FormErrors {
     full_name?: string;
     email?: string;
@@ -52,7 +51,7 @@ interface FormErrors {
     sector?: string;
     village?: string;
     cell?: string;
-    status?: string;
+    // status is intentionally omitted here because we never validate it
 }
 
 const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
@@ -171,7 +170,7 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
         }
     };
 
-    // ✅ FIXED: Removed 'status' from this list because we never validate it (it's just a select)
+    // Status is intentionally excluded here because it has no validation errors
     const fieldsToValidate: (keyof FormData)[] = [
         'full_name', 'province', 'district', 'sector', 'village',
         'national_id', 'phone_number', 'email', 'cell'
@@ -182,7 +181,6 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
         setTouched(prev => ({ ...prev, [field]: true }));
 
         if (fieldsToValidate.includes(field)) {
-            // ✅ FIXED: Explicitly cast field to keyof FormErrors to satisfy TypeScript
             const error = validateField(field, value);
             setErrors(prev => ({ ...prev, [field as keyof FormErrors]: error }));
         }
@@ -191,7 +189,6 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
     const handleBlur = (field: keyof FormData) => {
         setTouched(prev => ({ ...prev, [field]: true }));
         if (fieldsToValidate.includes(field)) {
-            // ✅ FIXED: Explicitly cast field to keyof FormErrors
             const error = validateField(field, formData[field]);
             setErrors(prev => ({ ...prev, [field as keyof FormErrors]: error }));
         }
@@ -344,11 +341,16 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
     if (!isOpen || !parent) return null;
 
     const getFieldClass = (field: keyof FormData) => {
-        // ✅ FIXED: Cast field to keyof FormErrors. Since 'status' is never added to touched or errors, it will safely fallback to undefined.
+        // We know 'status' isn't part of FormErrors, so we cast only for fields that are.
         const hasError = errors[field as keyof FormErrors] && touched[field];
         return hasError
             ? 'border-danger focus:border-danger dark:border-danger'
             : 'border-stroke focus:border-primary dark:border-strokedark';
+    };
+
+    // 🛑 FIX: We create a specific function for the status dropdown to bypass the type conflict entirely
+    const getStatusClass = () => {
+        return 'border-stroke focus:border-primary dark:border-strokedark';
     };
 
     return (
@@ -497,7 +499,8 @@ const UpdateParentModal: React.FC<UpdateParentModalProps> = ({
                             <div className="relative">
                                 <select
                                     required
-                                    className="w-full appearance-none rounded-lg border-[1.5px] border-stroke bg-transparent py-3 px-4 pr-10 outline-none focus:border-primary dark:bg-form-input text-black dark:text-white transition-all dark:border-strokedark"
+                                    // ✅ FIX: We call getStatusClass() here instead of generic getFieldClass('status')
+                                    className={`w-full appearance-none rounded-lg border-[1.5px] ${getStatusClass()} bg-transparent py-3 px-4 pr-10 outline-none focus:border-primary dark:bg-form-input text-black dark:text-white transition-all dark:border-strokedark`}
                                     value={formData.status}
                                     onChange={(e) => handleFieldChange('status', e.target.value)}
                                     disabled={loading || isDeleting}
