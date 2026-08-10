@@ -11,19 +11,21 @@ import {
     BsDash,
     BsInfoCircle,
     BsClock,
-    BsPlusCircle,
     BsEye,
     BsChevronDown,
     BsChevronUp,
     BsPersonCircle,
     BsHeartPulse,
-    BsDownload,
     BsArrowRepeat,
-    BsExclamationCircle
+    BsExclamationCircle,
+    BsCheckCircle,
+    BsExclamationTriangle,
+    BsPlusCircle
 } from 'react-icons/bs';
 import { toast } from 'react-hot-toast';
 import AddMeasurementModal from '../../src/components/Modals/AddMeasurementModal';
 import { GrowthChart } from '../../src/components/Charts/GrowthChart';
+import { Child } from '../../src/types';
 
 // Types
 interface Measurement {
@@ -32,17 +34,20 @@ interface Measurement {
     weight: number;
     height: number;
     muac: number;
+    whz_score: number;
+    waz_score: number;
+    haz_score: number;
+    bmi: number;
     status: string;
     recorded_at: string;
-    notes: string;
+    age_months: number;
     recorded_by: string;
+    notes: string;
     created_at: string;
-    whz_score?: number;
-    bmi?: number;
-    age_months?: number;
+    updated_at: string;
 }
 
-interface Child {
+interface ExtendedChild {
     id: string;
     first_name: string;
     last_name: string;
@@ -66,26 +71,23 @@ interface JoinedMeasurement extends Omit<Measurement, 'status'> {
     status?: string;
     fullHistory: any[];
     trend: GrowthTrend;
-    children: Child;
+    children: ExtendedChild;
 }
 
 type TriageFilter = 'ALL' | 'SAM' | 'MAM' | 'NORMAL';
 
-// Helper function to calculate trend
+// Helper Functions
 const calculateTrend = (current: any, previous: any | null): GrowthTrend => {
     if (!previous) {
         return { deltaZ: 0, direction: 'stable', color: 'text-gray-400', label: 'First' };
     }
-
     const deltaZ = (current.whz_score || 0) - (previous.whz_score || 0);
     const direction = deltaZ > 0.1 ? 'up' : deltaZ < -0.1 ? 'down' : 'stable';
     const color = direction === 'up' ? 'text-green-500' : direction === 'down' ? 'text-red-500' : 'text-gray-400';
     const label = direction === 'up' ? 'Improving' : direction === 'down' ? 'Declining' : 'Stable';
-
     return { deltaZ, direction, color, label };
 };
 
-// Status badge component
 const StatusBadge = ({ status }: { status?: string }) => {
     const styles: Record<string, string> = {
         SAM: 'text-red-500 bg-red-50 border-red-200 dark:bg-red-900/20 dark:text-red-400',
@@ -93,32 +95,50 @@ const StatusBadge = ({ status }: { status?: string }) => {
         NORMAL: 'text-green-500 bg-green-50 border-green-200 dark:bg-green-900/20 dark:text-green-400',
     };
     const style = (status && styles[status]) ? styles[status] : 'text-gray-500 bg-gray-50 border-gray-200 dark:bg-gray-800/50 dark:text-gray-400';
+
+    const getStatusIcon = () => {
+        if (status === 'SAM') return <BsExclamationTriangle className="mr-1 text-red-500" size={10} />;
+        if (status === 'MAM') return <BsClock className="mr-1 text-orange-500" size={10} />;
+        if (status === 'NORMAL') return <BsCheckCircle className="mr-1 text-green-500" size={10} />;
+        return null;
+    };
+
     return (
-        <span className={`inline-flex rounded-full border py-1 px-3 text-[10px] font-black ${style}`}>
+        <span className={`inline-flex items-center rounded-full border py-1 px-3 text-[10px] font-black ${style}`}>
+            {getStatusIcon()}
             {status || 'PENDING'}
         </span>
     );
 };
 
 const MeasurementsPage = () => {
+    // State
     const [data, setData] = useState<JoinedMeasurement[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<TriageFilter>('ALL');
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedChild, setSelectedChild] = useState<any>(null);
+    const [selectedChild, setSelectedChild] = useState<Child | null>(null);
     const [viewingChildHistory, setViewingChildHistory] = useState<any[] | null>(null);
     const [chartMode, setChartMode] = useState<'weight' | 'height'>('weight');
+    const [refreshing, setRefreshing] = useState(false);
+    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-    const fetchTriage = useCallback(async () => {
+    // =============================================
+    // FETCH DATA FROM SUPABASE - FIXED VERSION
+    // =============================================
+    const fetchTriage = useCallback(async (showToast: boolean = false) => {
         setLoading(true);
+        setRefreshing(true);
+
         try {
+            // ✅ FIX: Use proper join without "!inner" which can cause issues
             const { data: rawData, error } = await supabase
                 .from('measurements')
                 .select(`
           *,
-          children!inner (
+          children (
             id,
             first_name,
             last_name,
@@ -132,14 +152,29 @@ const MeasurementsPage = () => {
         `)
                 .order('recorded_at', { ascending: false });
 
-            if (error) throw error;
-            if (!rawData) {
+            if (error) {
+                console.error('Supabase error:', error);
+                throw error;
+            }
+
+            console.log('Raw data from Supabase:', rawData); // Debug log
+
+            if (!rawData || rawData.length === 0) {
                 setData([]);
                 setLoading(false);
+                setRefreshing(false);
+                setLastUpdated(new Date());
+
+                if (showToast) {
+                    toast('No measurements found. Start by adding a new assessment!', {
+                        icon: '📊',
+                        duration: 5000,
+                    });
+                }
                 return;
             }
 
-            // Group by child_id
+            // Group by child_id to get latest measurement per child
             const grouped = rawData.reduce((acc: Record<string, any[]>, curr: any) => {
                 if (!acc[curr.child_id]) acc[curr.child_id] = [];
                 acc[curr.child_id].push(curr);
@@ -151,7 +186,6 @@ const MeasurementsPage = () => {
                 const sortedHistory = [...history].sort(
                     (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
                 );
-
                 const current = sortedHistory[sortedHistory.length - 1];
                 const previous = sortedHistory.length > 1 ? sortedHistory[sortedHistory.length - 2] : null;
 
@@ -162,26 +196,43 @@ const MeasurementsPage = () => {
                 } as JoinedMeasurement;
             });
 
+            console.log('Processed data:', processed); // Debug log
+
             setData(processed);
+            setLastUpdated(new Date());
+
+            if (showToast) {
+                toast.success(`Loaded ${processed.length} child records`, { icon: '✅' });
+            }
+
         } catch (err: any) {
             console.error('Error fetching measurements:', err);
-            toast.error('Failed to load measurements');
+            toast.error('Failed to load measurements: ' + err.message);
         } finally {
             setLoading(false);
+            setRefreshing(false);
         }
     }, []);
 
+    // Initial fetch
     useEffect(() => {
         fetchTriage();
     }, [fetchTriage]);
 
+    // =============================================
+    // STATS
+    // =============================================
     const stats = useMemo(() => ({
         total: data.length,
         sam: data.filter(d => d.status === 'SAM').length,
         mam: data.filter(d => d.status === 'MAM').length,
         normal: data.filter(d => d.status === 'NORMAL').length,
+        pending: data.filter(d => d.status === 'PENDING' || !d.status).length,
     }), [data]);
 
+    // =============================================
+    // FILTERS
+    // =============================================
     const filteredData = useMemo(() => {
         return data.filter(item => {
             const fullName = `${item.children?.first_name || ''} ${item.children?.last_name || ''}`.toLowerCase();
@@ -195,19 +246,19 @@ const MeasurementsPage = () => {
         });
     }, [data, searchTerm, filterStatus]);
 
+    // =============================================
+    // HANDLERS
+    // =============================================
     const toggleRow = (id: string) => {
         setExpandedRows(prev => {
             const newSet = new Set(prev);
-            if (newSet.has(id)) {
-                newSet.delete(id);
-            } else {
-                newSet.add(id);
-            }
+            if (newSet.has(id)) newSet.delete(id);
+            else newSet.add(id);
             return newSet;
         });
     };
 
-    const handleOpenModal = (child: any = null) => {
+    const handleOpenModal = (child: Child | null = null) => {
         setSelectedChild(child);
         setIsModalOpen(true);
     };
@@ -216,31 +267,15 @@ const MeasurementsPage = () => {
         setViewingChildHistory(history);
     };
 
-    // Handle URL parameter for child ID
-    useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const childId = params.get('child');
-        if (childId && data.length > 0) {
-            const childData = data.find(item => item.child_id === childId);
-            if (childData) {
-                handleViewHistory(childData.fullHistory);
-            }
-        }
-    }, [data]);
-
-    // Clear history when component unmounts
-    useEffect(() => {
-        return () => {
-            setViewingChildHistory(null);
-        };
-    }, []);
+    const handleRefresh = async () => {
+        await fetchTriage(true);
+    };
 
     const formatDate = (dateString: string) => {
         const date = new Date(dateString);
         const now = new Date();
         const diffTime = Math.abs(now.getTime() - date.getTime());
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
         if (diffDays === 0) return 'Today';
         if (diffDays === 1) return 'Yesterday';
         if (diffDays < 7) return `${diffDays} days ago`;
@@ -253,43 +288,56 @@ const MeasurementsPage = () => {
         return <BsDash className="text-gray-400" />;
     };
 
+    const hasMeasurements = data.length > 0;
+
+    // Format last updated time
+    const getLastUpdatedText = () => {
+        if (!lastUpdated) return '';
+        const diff = Math.floor((new Date().getTime() - lastUpdated.getTime()) / 1000);
+        if (diff < 60) return 'Just now';
+        if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+        return `${Math.floor(diff / 3600)} hours ago`;
+    };
+
     return (
         <div className="mx-auto max-w-screen-2xl p-3 sm:p-4 md:p-6 2xl:p-10">
             {/* Header */}
-            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                    <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Growth Triage</h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                        Sector-wide monitoring for acute malnutrition
-                    </p>
+                    <h2 className="text-2xl font-bold text-black dark:text-white sm:text-3xl">
+                        Growth & Nutrition Dashboard
+                    </h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                        <span className="inline-flex h-2 w-2 rounded-full bg-green-500"></span>
+                        <span>Real-time monitoring of child growth and nutrition status</span>
+                        <span className="hidden sm:inline">•</span>
+                        <span className="text-xs text-gray-400">
+                            {data.length} children tracked
+                        </span>
+                        {lastUpdated && (
+                            <span className="text-xs text-gray-400">
+                                • Updated {getLastUpdatedText()}
+                            </span>
+                        )}
+                    </div>
                 </div>
-                <div className="flex flex-wrap gap-2 sm:gap-3">
+
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    {/* Refresh Button */}
                     <button
-                        onClick={() => {
-                            // Quick refresh
-                            fetchTriage();
-                            toast.success('Data refreshed', { icon: '🔄' });
-                        }}
-                        disabled={loading}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+                        onClick={handleRefresh}
+                        disabled={loading || refreshing}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-all duration-200 hover:bg-gray-50 hover:border-gray-300 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 sm:px-4 sm:py-2.5 disabled:opacity-50"
                     >
-                        <BsArrowRepeat className={loading ? 'animate-spin' : ''} size={16} />
-                        <span className="hidden sm:inline">Refresh</span>
-                    </button>
-                    <button
-                        onClick={() => handleOpenModal()}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
-                    >
-                        <BsPersonPlus size={16} className="sm:size-[20]" />
-                        <span className="hidden sm:inline">Record New Triage</span>
-                        <span className="sm:hidden">Record</span>
+                        <BsArrowRepeat className={`size-4 ${(loading || refreshing) ? 'animate-spin' : ''}`} />
+                        <span className="hidden sm:inline">{refreshing ? 'Refreshing...' : 'Refresh'}</span>
                     </button>
                 </div>
             </div>
 
             {/* Stats Cards */}
-            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4">
-                <div className="rounded-sm border border-stroke bg-white p-3 shadow-default dark:border-strokedark dark:bg-boxdark sm:p-4">
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4 lg:grid-cols-5">
+                <div className="card p-3 sm:p-4">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 sm:h-10 sm:w-10">
                             <BsHeartPulse size={14} className="sm:size-[20]" />
@@ -300,18 +348,18 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="rounded-sm border border-stroke bg-white p-3 shadow-default dark:border-strokedark dark:bg-boxdark border-l-4 border-l-green-500 sm:p-4">
+                <div className="card border-l-4 border-l-green-500 p-3 sm:p-4">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400 sm:h-10 sm:w-10">
-                            <span className="text-sm font-bold sm:text-lg">{stats.normal}</span>
+                            <BsCheckCircle size={14} className="sm:size-[20]" />
                         </div>
                         <div>
-                            <h4 className="text-sm font-bold text-black dark:text-white sm:text-2xl">Normal</h4>
+                            <h4 className="text-sm font-bold text-black dark:text-white sm:text-2xl">{stats.normal}</h4>
                             <p className="truncate text-[10px] text-gray-500 dark:text-gray-400 sm:text-sm">Healthy</p>
                         </div>
                     </div>
                 </div>
-                <div className="rounded-sm border border-stroke bg-white p-3 shadow-default dark:border-strokedark dark:bg-boxdark border-l-4 border-l-orange-500 sm:p-4">
+                <div className="card border-l-4 border-l-orange-500 p-3 sm:p-4">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 sm:h-10 sm:w-10">
                             <BsClock size={14} className="sm:size-[20]" />
@@ -322,7 +370,7 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="rounded-sm border border-stroke bg-white p-3 shadow-default dark:border-strokedark dark:bg-boxdark border-l-4 border-l-red-500 sm:p-4">
+                <div className="card border-l-4 border-l-red-500 p-3 sm:p-4">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400 sm:h-10 sm:w-10">
                             <BsExclamationCircle size={14} className="sm:size-[20]" />
@@ -333,10 +381,38 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
+                <div className="card border-l-4 border-l-gray-400 p-3 sm:p-4">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 sm:h-10 sm:w-10">
+                            <BsInfoCircle size={14} className="sm:size-[20]" />
+                        </div>
+                        <div>
+                            <h4 className="text-sm font-bold text-black dark:text-white sm:text-2xl">{stats.pending}</h4>
+                            <p className="truncate text-[10px] text-gray-500 dark:text-gray-400 sm:text-sm">Pending</p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
+            {/* No Measurements Warning */}
+            {!hasMeasurements && !loading && (
+                <div className="card mb-4 border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
+                    <div className="flex items-start gap-3">
+                        <BsExclamationTriangle className="mt-0.5 shrink-0 text-yellow-600" size={20} />
+                        <div>
+                            <h4 className="font-bold">No Measurements Found</h4>
+                            <p className="mt-1">No measurements have been recorded yet.</p>
+                            <ul className="mt-1 list-inside list-disc space-y-1">
+                                <li>Click <strong>"New Assessment"</strong> to add measurements</li>
+                                <li>Or add sample data from the database</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Search and Filter */}
-            <div className="mb-4 rounded-sm border border-stroke bg-white p-3 shadow-default dark:border-strokedark dark:bg-boxdark sm:p-4">
+            <div className="card mb-4 p-3 sm:p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="relative w-full sm:max-w-sm">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 sm:left-4">
@@ -344,23 +420,31 @@ const MeasurementsPage = () => {
                         </span>
                         <input
                             type="text"
-                            placeholder="Search name, sector, district..."
+                            placeholder="Search by name, sector, district..."
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             className="w-full rounded-lg border border-stroke bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:py-2.5 sm:pl-11 sm:pr-5"
                         />
+                        {searchTerm && (
+                            <button
+                                onClick={() => setSearchTerm('')}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-danger transition-colors sm:right-4"
+                            >
+                                <BsX size={14} className="sm:size-[18]" />
+                            </button>
+                        )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="hidden text-[10px] font-bold uppercase text-gray-500 sm:flex sm:items-center sm:gap-1">
-                            <BsFilter /> Priority:
+                            <BsFilter /> Status:
                         </span>
                         {(['ALL', 'SAM', 'MAM', 'NORMAL'] as TriageFilter[]).map((s) => (
                             <button
                                 key={s}
                                 onClick={() => setFilterStatus(s)}
                                 className={`rounded-full border px-3 py-1 text-[10px] font-bold transition-all sm:px-4 sm:text-xs ${filterStatus === s
-                                    ? 'border-primary bg-primary text-white'
-                                    : 'border-stroke bg-white text-gray-500 hover:border-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-400'
+                                        ? 'border-primary bg-primary text-white'
+                                        : 'border-stroke bg-white text-gray-500 hover:border-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-400'
                                     }`}
                             >
                                 {s === 'ALL' ? 'All' : s}
@@ -380,15 +464,20 @@ const MeasurementsPage = () => {
 
             {/* Growth Chart - When viewing history */}
             {viewingChildHistory && viewingChildHistory.length > 0 && (
-                <div className="mb-4 rounded-sm border border-stroke bg-white p-4 shadow-lg dark:border-strokedark dark:bg-boxdark sm:p-6 animate-fade-in">
+                <div className="card mb-4 p-4 shadow-lg sm:p-6 animate-fade-in">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 className="text-base font-bold text-black dark:text-white sm:text-xl">
-                                {viewingChildHistory[0]?.children?.first_name || 'Child'}'s Growth
+                                {viewingChildHistory[0]?.children?.first_name || 'Child'}'s Growth Trajectory
                             </h3>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">
-                                {viewingChildHistory.length} measurements recorded
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                                <span>{viewingChildHistory.length} measurements recorded</span>
+                                <span className="hidden sm:inline">•</span>
+                                <span className="flex items-center gap-1">
+                                    <span className="inline-flex h-2 w-2 rounded-full bg-primary"></span>
+                                    Age: {viewingChildHistory[0]?.children?.age_months || 0} months
+                                </span>
+                            </div>
                         </div>
                         <div className="flex items-center gap-2 sm:gap-4">
                             <div className="flex rounded-lg bg-gray-100 p-0.5 dark:bg-meta-4 sm:p-1">
@@ -397,11 +486,11 @@ const MeasurementsPage = () => {
                                         key={m}
                                         onClick={() => setChartMode(m)}
                                         className={`rounded-md px-2 py-0.5 text-[8px] font-black uppercase transition-all sm:px-3 sm:py-1 sm:text-[10px] ${chartMode === m
-                                            ? 'bg-white text-primary shadow dark:bg-boxdark'
-                                            : 'text-gray-500 dark:text-gray-400'
+                                                ? 'bg-white text-primary shadow dark:bg-boxdark'
+                                                : 'text-gray-500 dark:text-gray-400'
                                             }`}
                                     >
-                                        {m === 'weight' ? 'WAZ' : 'LAZ'}
+                                        {m === 'weight' ? 'WAZ' : 'HAZ'}
                                     </button>
                                 ))}
                             </div>
@@ -424,29 +513,36 @@ const MeasurementsPage = () => {
             )}
 
             {/* Results Count */}
-            <div className="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">
-                <span>Showing {filteredData.length} of {data.length} children</span>
-                {loading && <span>Loading...</span>}
-            </div>
+            {hasMeasurements && (
+                <div className="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">
+                    <span>
+                        Showing {filteredData.length} of {data.length} children
+                        {filterStatus !== 'ALL' && ` (filtered by ${filterStatus})`}
+                        {searchTerm && ` (search: "${searchTerm}")`}
+                    </span>
+                    {loading && <span className="flex items-center gap-1"><BsClock className="animate-spin" size={12} /> Loading...</span>}
+                </div>
+            )}
 
-            {/* Table - Desktop */}
-            <div className="hidden rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark sm:block overflow-x-auto">
+            {/* Desktop Table */}
+            <div className="card hidden sm:block overflow-x-auto">
                 <table className="w-full table-auto">
                     <thead>
                         <tr className="bg-gray-50 text-left dark:bg-meta-4">
                             <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Child</th>
                             <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white text-center">Status</th>
                             <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white text-center">Trend</th>
+                            <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white text-center">Last Checked</th>
                             <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Actions</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-stroke dark:divide-strokedark">
                         {loading ? (
                             <tr>
-                                <td colSpan={4} className="py-12 text-center">
+                                <td colSpan={5} className="py-12 text-center">
                                     <div className="flex items-center justify-center">
                                         <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
-                                        <span className="ml-3 text-gray-500 dark:text-gray-400">Loading measurements...</span>
+                                        <span className="ml-3 text-gray-500 dark:text-gray-400">Loading data...</span>
                                     </div>
                                 </td>
                             </tr>
@@ -472,7 +568,14 @@ const MeasurementsPage = () => {
                                         </button>
                                     </td>
                                     <td className="py-3 px-4 text-center">
-                                        <StatusBadge status={item.status} />
+                                        <div className="flex flex-col items-center gap-1">
+                                            <StatusBadge status={item.status} />
+                                            {item.status === 'SAM' && (
+                                                <span className="flex animate-pulse items-center gap-1 text-[8px] font-bold text-red-500">
+                                                    <BsExclamationTriangle size={10} /> URGENT
+                                                </span>
+                                            )}
+                                        </div>
                                     </td>
                                     <td className="py-3 px-4 text-center">
                                         <div className={`inline-flex items-center gap-1 text-sm font-bold ${item.trend?.color || 'text-gray-400'}`}>
@@ -480,32 +583,34 @@ const MeasurementsPage = () => {
                                             <span>{Math.abs(item.trend?.deltaZ || 0).toFixed(2)}</span>
                                         </div>
                                     </td>
+                                    <td className="py-3 px-4 text-center text-xs text-gray-500">
+                                        {item.recorded_at ? formatDate(item.recorded_at) : 'N/A'}
+                                    </td>
                                     <td className="py-3 px-4 text-right">
-                                        <button
-                                            onClick={() => {
-                                                const childData = {
-                                                    id: item.children?.id,
-                                                    first_name: item.children?.first_name,
-                                                    last_name: item.children?.last_name,
-                                                    sector: item.children?.sector,
-                                                    district: item.children?.district,
-                                                    village: item.children?.village,
-                                                    sex: item.children?.sex,
-                                                    age_months: item.children?.age_months,
-                                                    dob: item.children?.dob
-                                                };
-                                                handleOpenModal(childData);
-                                            }}
-                                            className="rounded-md border border-primary px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
-                                        >
-                                            Record Triage
-                                        </button>
+                                        <div className="flex items-center justify-end gap-2">
+                                            <button
+                                                onClick={() => {
+                                                    if (item.children) {
+                                                        handleOpenModal(item.children as any);
+                                                    }
+                                                }}
+                                                className="rounded-md border border-primary px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
+                                            >
+                                                Record
+                                            </button>
+                                            <button
+                                                onClick={() => handleViewHistory(item.fullHistory)}
+                                                className="rounded-md border border-stroke px-3 py-1.5 text-xs font-bold text-gray-500 hover:bg-gray-50 hover:text-primary transition-all dark:border-strokedark dark:text-gray-400"
+                                            >
+                                                <BsEye size={14} />
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             ))
                         ) : (
                             <tr>
-                                <td colSpan={4} className="py-12 text-center">
+                                <td colSpan={5} className="py-12 text-center">
                                     <div className="flex flex-col items-center gap-2">
                                         <BsInfoCircle className="text-3xl text-gray-300 dark:text-gray-600" />
                                         <p className="font-medium text-gray-500 dark:text-gray-400">No records match your filters</p>
@@ -514,6 +619,14 @@ const MeasurementsPage = () => {
                                                 'Try adjusting your search or filters' :
                                                 'No measurements recorded yet'}
                                         </p>
+                                        {searchTerm && (
+                                            <button
+                                                onClick={() => setSearchTerm('')}
+                                                className="text-sm text-primary hover:underline"
+                                            >
+                                                Clear search
+                                            </button>
+                                        )}
                                     </div>
                                 </td>
                             </tr>
@@ -522,7 +635,7 @@ const MeasurementsPage = () => {
                 </table>
             </div>
 
-            {/* Mobile Card View */}
+            {/* Mobile Cards */}
             <div className="space-y-3 sm:hidden">
                 {loading ? (
                     Array.from({ length: 3 }).map((_, i) => (
@@ -545,7 +658,7 @@ const MeasurementsPage = () => {
                     filteredData.map((item) => {
                         const isExpanded = expandedRows.has(item.id);
                         return (
-                            <div key={item.id} className="card overflow-hidden p-4">
+                            <div key={item.id} className="card p-4">
                                 <div className="flex items-start gap-3">
                                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
                                         <BsPersonCircle size={28} />
@@ -578,32 +691,28 @@ const MeasurementsPage = () => {
                                         {getTrendIcon(item.trend)}
                                         <span>{Math.abs(item.trend?.deltaZ || 0).toFixed(2)}</span>
                                     </div>
-                                    <button
-                                        onClick={() => {
-                                            const childData = {
-                                                id: item.children?.id,
-                                                first_name: item.children?.first_name,
-                                                last_name: item.children?.last_name,
-                                                sector: item.children?.sector,
-                                                district: item.children?.district,
-                                                village: item.children?.village,
-                                                sex: item.children?.sex,
-                                                age_months: item.children?.age_months,
-                                                dob: item.children?.dob
-                                            };
-                                            handleOpenModal(childData);
-                                        }}
-                                        className="rounded-md border border-primary px-3 py-1 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
-                                    >
-                                        Record
-                                    </button>
+                                    <div className="flex gap-2">
+                                        <button
+                                            onClick={() => {
+                                                if (item.children) {
+                                                    handleOpenModal(item.children as any);
+                                                }
+                                            }}
+                                            className="rounded-md border border-primary px-3 py-1 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all"
+                                        >
+                                            Record
+                                        </button>
+                                        <button
+                                            onClick={() => handleViewHistory(item.fullHistory)}
+                                            className="rounded-md border border-stroke px-3 py-1 text-xs font-bold text-gray-500 hover:bg-gray-50"
+                                        >
+                                            <BsEye size={14} />
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {isExpanded && (
                                     <div className="mt-3 border-t border-stroke pt-3 dark:border-strokedark space-y-2">
-                                        <p className="text-sm text-gray-600 dark:text-gray-300">
-                                            <span className="font-medium">District:</span> {item.children?.district || 'N/A'}
-                                        </p>
                                         <p className="text-sm text-gray-600 dark:text-gray-300">
                                             <span className="font-medium">Village:</span> {item.children?.village || 'N/A'}
                                         </p>
@@ -611,14 +720,11 @@ const MeasurementsPage = () => {
                                             <span className="font-medium">Age:</span> {item.children?.age_months || 0} months
                                         </p>
                                         <p className="text-xs text-gray-400">
-                                            Last measurement: {item.recorded_at ? formatDate(item.recorded_at) : 'N/A'}
+                                            Last recorded: {item.recorded_at ? formatDate(item.recorded_at) : 'N/A'}
                                         </p>
-                                        <button
-                                            onClick={() => handleViewHistory(item.fullHistory)}
-                                            className="mt-1 flex items-center gap-1 text-sm font-bold text-primary hover:underline"
-                                        >
-                                            <BsEye size={14} /> View History
-                                        </button>
+                                        <p className="text-xs text-gray-400">
+                                            WHZ Score: {item.whz_score || 'N/A'}
+                                        </p>
                                     </div>
                                 )}
                             </div>
@@ -630,7 +736,7 @@ const MeasurementsPage = () => {
             {/* Modal */}
             <AddMeasurementModal
                 isOpen={isModalOpen}
-                child={selectedChild}
+                child={selectedChild as any}
                 onClose={() => {
                     setIsModalOpen(false);
                     setSelectedChild(null);
@@ -638,7 +744,7 @@ const MeasurementsPage = () => {
                 onSuccess={() => {
                     setIsModalOpen(false);
                     setSelectedChild(null);
-                    fetchTriage();
+                    fetchTriage(true);
                 }}
             />
         </div>

@@ -1,4 +1,3 @@
-
 /* src/components/Modals/AddMeasurementModal.tsx */
 import React, { useState, useMemo, useEffect } from 'react';
 import { supabase } from '../../../utils/supabaseClient';
@@ -15,7 +14,19 @@ import {
   BsArrowUpRight,
   BsArrowDownRight,
   BsDash,
-  BsFillBagFill
+  BsFillBagFill,
+  BsInfoCircle,
+  BsPersonCircle,
+  BsGeoAlt,
+  BsCalendar3,
+  BsGenderMale,
+  BsGenderFemale,
+  BsGenderAmbiguous,
+  BsPlusCircle,
+  BsClipboard,
+  BsActivity,
+  BsHospital,
+  BsFileMedical
 } from 'react-icons/bs';
 import {
   calculateZScore,
@@ -25,6 +36,7 @@ import {
   getGrowthStage
 } from '../../../utils/growthLogic';
 
+// Types
 interface Child {
   id: string;
   first_name: string;
@@ -33,8 +45,8 @@ interface Child {
   district: string;
   village: string;
   sex: 'M' | 'F';
-  age_months: number;
-  dob: string;
+  age_months?: number;
+  dob?: string;
 }
 
 interface Measurement {
@@ -43,15 +55,25 @@ interface Measurement {
   weight: number;
   height: number;
   muac: number;
+  head_circumference?: number;
+  mid_upper_arm_circumference?: number;
+  chest_circumference?: number;
+  skinfold_thickness?: number;
   whz_score: number;
   waz_score: number;
   haz_score: number;
   bmi: number;
+  bmi_z_score?: number;
   status: string;
   recorded_at: string;
   age_months: number;
   recorded_by?: string;
   notes?: string;
+  symptoms?: string;
+  diagnosis?: string;
+  treatment?: string;
+  referral_required?: boolean;
+  referral_to?: string;
   created_at?: string;
 }
 
@@ -68,7 +90,6 @@ interface AddMeasurementModalProps {
   onSuccess: () => void;
 }
 
-// Explicit interface to prevent TypeScript errors on ageGroup/growthStage
 interface TriageResult {
   status: string;
   label: string;
@@ -88,18 +109,32 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
   onClose,
   onSuccess
 }) => {
+  // State
   const [selectedChild, setSelectedChild] = useState<Child | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [childrenList, setChildrenList] = useState<Child[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+
+  // Measurement fields
   const [weight, setWeight] = useState<string>('');
   const [height, setHeight] = useState<string>('');
   const [muac, setMuac] = useState<string>('');
+  const [headCircumference, setHeadCircumference] = useState<string>('');
+  const [midUpperArm, setMidUpperArm] = useState<string>('');
+  const [chestCircumference, setChestCircumference] = useState<string>('');
+  const [skinfoldThickness, setSkinfoldThickness] = useState<string>('');
+
+  // Clinical fields
+  const [notes, setNotes] = useState<string>('');
+  const [symptoms, setSymptoms] = useState<string>('');
+  const [diagnosis, setDiagnosis] = useState<string>('');
+  const [treatment, setTreatment] = useState<string>('');
+  const [referralRequired, setReferralRequired] = useState<boolean>(false);
+  const [referralTo, setReferralTo] = useState<string>('');
+
   const [history, setHistory] = useState<Measurement[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [currentLMS, setCurrentLMS] = useState<LMS | null>(null);
-
-  // CORRECT CASING: zScores (capital S)
   const [zScores, setZScores] = useState({
     whz: 0,
     waz: 0,
@@ -108,7 +143,9 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
 
   const activeChild = initialChild || selectedChild;
 
-  // Fetch Children Logic
+  // =============================================
+  // 1. FETCH CHILDREN FROM SUPABASE
+  // =============================================
   useEffect(() => {
     if (isOpen && !initialChild && searchQuery.length > 1) {
       const fetchChildren = async () => {
@@ -135,13 +172,15 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     }
   }, [searchQuery, isOpen, initialChild]);
 
-  // Fetch History & LMS Data
+  // =============================================
+  // 2. FETCH MEASUREMENT HISTORY & WHO REFERENCE
+  // =============================================
   useEffect(() => {
     const fetchData = async () => {
       if (!activeChild?.id) return;
 
       try {
-        // Fetch history
+        // Fetch measurement history for this child
         const { data: hist, error: histError } = await supabase
           .from('measurements')
           .select('*')
@@ -153,7 +192,7 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
           setHistory(hist as Measurement[]);
         }
 
-        // Fetch LMS reference for WHZ
+        // Fetch WHO reference data for Z-score calculation
         const lookupHeight = parseFloat(height) || 45.0;
         const { data: lms, error: lmsError } = await supabase
           .from('whz_reference')
@@ -165,18 +204,10 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
           .single();
 
         if (lms && !lmsError) {
-          setCurrentLMS({
-            L: lms.l,
-            M: lms.m,
-            S: lms.s
-          });
+          setCurrentLMS({ L: lms.l, M: lms.m, S: lms.s });
         } else {
           // Fallback LMS values
-          setCurrentLMS({
-            L: 0.1,
-            M: 10.0,
-            S: 0.1
-          });
+          setCurrentLMS({ L: 0.1, M: 10.0, S: 0.1 });
         }
       } catch (error) {
         console.error('Error fetching data:', error);
@@ -188,7 +219,9 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     }
   }, [isOpen, activeChild?.id, height]);
 
-  // Calculate Z-scores in real-time
+  // =============================================
+  // 3. CALCULATE Z-SCORES IN REAL-TIME
+  // =============================================
   useEffect(() => {
     const w = parseFloat(weight);
     const h = parseFloat(height);
@@ -197,14 +230,11 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     if (w && h && currentLMS) {
       // WHZ (Weight-for-Height Z-score)
       const whz = calculateZScore(w, currentLMS.L, currentLMS.M, currentLMS.S);
-
-      // WAZ (Weight-for-Age Z-score) - simplified calculation
+      // WAZ (Weight-for-Age Z-score)
       const waz = calculateZScore(w, 0.1, 10 + age * 0.1, 0.12);
-
-      // HAZ (Height-for-Age Z-score) - simplified calculation
+      // HAZ (Height-for-Age Z-score)
       const haz = calculateZScore(h, 0.1, 60 + age * 0.5, 0.1);
 
-      // CORRECT CASING: setZScores (capital S)
       setZScores({
         whz: parseFloat(whz.toFixed(2)),
         waz: parseFloat(waz.toFixed(2)),
@@ -213,7 +243,9 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     }
   }, [weight, height, currentLMS, activeChild]);
 
-  // Triage Logic
+  // =============================================
+  // 4. TRIAGE RESULT
+  // =============================================
   const triageResult = useMemo<TriageResult>(() => {
     const w = parseFloat(weight);
     const m = parseFloat(muac);
@@ -237,7 +269,6 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
 
     const clinicalStatus = getClinicalStatus(zScores.whz, m * 10);
 
-    // FIXED: Explicitly cast to TriageResult to prevent TypeScript 'ageGroup' error
     return {
       ...clinicalStatus,
       whz: zScores.whz,
@@ -257,23 +288,25 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
       ageGroup: getAgeGroup(ageMonths),
       growthStage: getGrowthStage(ageMonths),
       isUnderFive: isUnder5
-    } as TriageResult;
+    };
   }, [weight, muac, currentLMS, zScores, activeChild]);
 
-  // Alerts Logic
+  // =============================================
+  // 5. ALERTS
+  // =============================================
   const alerts = useMemo(() => {
     const messages: string[] = [];
     const currW = parseFloat(weight);
     const currH = parseFloat(height);
     const lastRecord = history[0];
+    const ageMonths = activeChild?.age_months || 0;
 
     // Age check
-    const ageMonths = activeChild?.age_months || 0;
     if (ageMonths >= 60) {
       messages.push(`⚠️ Child is ${ageMonths} months old (over 5 years). WHO standards apply to children under 5 years.`);
     }
 
-    // Weight loss alert
+    // Weight alerts
     if (lastRecord && currW) {
       const wChange = ((currW - lastRecord.weight) / lastRecord.weight) * 100;
       if (wChange <= -5) {
@@ -292,11 +325,8 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     // MUAC alert
     const m = parseFloat(muac);
     if (m && m > 0) {
-      if (m < 115) {
-        messages.push(`⚠️ Critical MUAC: ${m}cm (SAM)`);
-      } else if (m < 125) {
-        messages.push(`⚠️ Low MUAC: ${m}cm (MAM)`);
-      }
+      if (m < 115) messages.push(`⚠️ Critical MUAC: ${m}cm (SAM)`);
+      else if (m < 125) messages.push(`⚠️ Low MUAC: ${m}cm (MAM)`);
     }
 
     // WHZ alert
@@ -309,20 +339,38 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     return messages;
   }, [weight, height, muac, history, activeChild, zScores]);
 
-  // Handle child select
+  // =============================================
+  // 6. HANDLERS
+  // =============================================
   const handleSelectChild = (child: Child) => {
     setSelectedChild(child);
     setSearchQuery('');
     setChildrenList([]);
+    resetForm();
+  };
+
+  const resetForm = () => {
     setWeight('');
     setHeight('');
     setMuac('');
+    setHeadCircumference('');
+    setMidUpperArm('');
+    setChestCircumference('');
+    setSkinfoldThickness('');
+    setNotes('');
+    setSymptoms('');
+    setDiagnosis('');
+    setTreatment('');
+    setReferralRequired(false);
+    setReferralTo('');
     setHistory([]);
     setCurrentLMS(null);
-    setZScores({ whz: 0, waz: 0, haz: 0 }); // Capital S
+    setZScores({ whz: 0, waz: 0, haz: 0 });
   };
 
-  // Handle submit
+  // =============================================
+  // 7. SUBMIT TO SUPABASE
+  // =============================================
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -336,7 +384,7 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     const m = parseFloat(muac);
 
     if (!w || !h || !m) {
-      toast.error('Please fill in all fields');
+      toast.error('Please fill in all required fields');
       return;
     }
 
@@ -353,41 +401,65 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
       const ageMonths = activeChild.age_months || 0;
       const { data: { user } } = await supabase.auth.getUser();
 
-      // FIXED: Verify zScores are valid numbers before inserting (Stops NULL values in the DB)
       const safeWHZ = isNaN(zScores.whz) ? 0 : zScores.whz;
       const safeWAZ = isNaN(zScores.waz) ? 0 : zScores.waz;
       const safeHAZ = isNaN(zScores.haz) ? 0 : zScores.haz;
 
-      const { error } = await supabase.from('measurements').insert({
-        child_id: activeChild.id,
-        weight: w,
-        height: h,
-        muac: m,
-        whz_score: safeWHZ,
-        waz_score: safeWAZ,
-        haz_score: safeHAZ,
-        bmi: parseFloat(finalBMI.toFixed(2)),
-        status: triageResult.status || 'PENDING',
-        age_months: ageMonths,
-        recorded_at: new Date().toISOString(),
-        recorded_by: user?.id || null,
-        notes: `Age: ${ageMonths} months | Under 5: ${ageMonths < 60 ? 'Yes' : 'No'}`
-      });
+      // Build notes with all measurements
+      const notesText = `Age: ${ageMonths} months | Under 5: ${ageMonths < 60 ? 'Yes' : 'No'} | ` +
+        `Status: ${triageResult.status} | ` +
+        `Head Circ: ${headCircumference || 'N/A'}cm | ` +
+        `Mid-Upper Arm: ${midUpperArm || 'N/A'}cm | ` +
+        `Chest Circ: ${chestCircumference || 'N/A'}cm | ` +
+        `Skinfold: ${skinfoldThickness || 'N/A'}mm | ` +
+        `Z-Scores: WHZ=${safeWHZ}, WAZ=${safeWAZ}, HAZ=${safeHAZ}`;
+
+      // =============================================
+      // INSERT INTO SUPABASE measurements TABLE
+      // =============================================
+      const { data: insertData, error } = await supabase
+        .from('measurements')
+        .insert({
+          child_id: activeChild.id,
+          weight: w,
+          height: h,
+          muac: m,
+          head_circumference: headCircumference ? parseFloat(headCircumference) : null,
+          mid_upper_arm_circumference: midUpperArm ? parseFloat(midUpperArm) : null,
+          chest_circumference: chestCircumference ? parseFloat(chestCircumference) : null,
+          skinfold_thickness: skinfoldThickness ? parseFloat(skinfoldThickness) : null,
+          whz_score: safeWHZ,
+          waz_score: safeWAZ,
+          haz_score: safeHAZ,
+          bmi: parseFloat(finalBMI.toFixed(2)),
+          bmi_z_score: 0, // Placeholder - calculate if needed
+          status: triageResult.status || 'PENDING',
+          age_months: ageMonths,
+          recorded_at: new Date().toISOString(),
+          recorded_by: user?.id || null,
+          notes: notesText,
+          symptoms: symptoms || null,
+          diagnosis: diagnosis || null,
+          treatment: treatment || null,
+          referral_required: referralRequired,
+          referral_to: referralTo || null
+        })
+        .select();
 
       if (error) {
+        console.error('Supabase insert error:', error);
         throw new Error(error.message);
       }
 
+      console.log('Measurement saved successfully:', insertData);
+
       toast.success('Clinical record saved successfully!', { id: loadingToast });
+
+      // Call onSuccess callback to refresh parent component
       onSuccess();
 
       // Reset form
-      setWeight('');
-      setHeight('');
-      setMuac('');
-      setHistory([]);
-      setCurrentLMS(null);
-      setZScores({ whz: 0, waz: 0, haz: 0 });
+      resetForm();
 
     } catch (error: any) {
       console.error('Error saving measurement:', error);
@@ -397,23 +469,16 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     }
   };
 
-  // Reset when modal closes
   const handleClose = () => {
     if (!isSubmitting) {
+      resetForm();
       setSelectedChild(null);
       setSearchQuery('');
       setChildrenList([]);
-      setWeight('');
-      setHeight('');
-      setMuac('');
-      setHistory([]);
-      setCurrentLMS(null);
-      setZScores({ whz: 0, waz: 0, haz: 0 });
       onClose();
     }
   };
 
-  // Get trend icon
   const getTrendIcon = () => {
     if (history.length < 2) return <BsDash className="text-gray-400" />;
     const current = parseFloat(weight);
@@ -423,6 +488,12 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
     if (diff > 0.2) return <BsArrowUpRight className="text-green-500" />;
     if (diff < -0.2) return <BsArrowDownRight className="text-red-500" />;
     return <BsDash className="text-gray-400" />;
+  };
+
+  const getGenderIcon = (sex?: string) => {
+    if (sex === 'M') return <BsGenderMale className="text-blue-500" />;
+    if (sex === 'F') return <BsGenderFemale className="text-pink-500" />;
+    return <BsGenderAmbiguous className="text-gray-400" />;
   };
 
   if (!isOpen) return null;
@@ -437,8 +508,8 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
               <BsHeartPulse size={20} />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">New Triage Session</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Record child growth measurements</p>
+              <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">New Clinical Assessment</h3>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Record child growth measurements (WHO Standards)</p>
             </div>
           </div>
           <button
@@ -455,8 +526,13 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
           {/* Age Warning */}
           {activeChild && !triageResult.isUnderFive && (
             <div className="rounded-lg border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
-              <p className="font-bold">⚠️ Child is over 5 years old</p>
-              <p className="text-xs">WHO growth standards apply to children under 5 years (0-59 months).</p>
+              <div className="flex items-start gap-2">
+                <BsExclamationTriangleFill className="mt-0.5 shrink-0" size={16} />
+                <div>
+                  <p className="font-bold">⚠️ Child is over 5 years old</p>
+                  <p className="text-xs">WHO growth standards apply to children under 5 years (0-59 months).</p>
+                </div>
+              </div>
             </div>
           )}
 
@@ -464,15 +540,25 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
           {!activeChild ? (
             <div className="space-y-3">
               <div className="relative">
-                <BsSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                  <BsSearch size={16} />
+                </div>
                 <input
                   type="text"
                   autoFocus
-                  className="w-full rounded-lg border border-stroke bg-transparent py-3 pl-10 pr-4 outline-none focus:border-primary dark:border-strokedark dark:bg-form-input dark:text-white"
+                  className="w-full rounded-lg border border-stroke bg-gray-50 py-3 pl-10 pr-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
                   placeholder="Search child by name..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-danger transition-colors"
+                  >
+                    <BsXLg size={14} />
+                  </button>
+                )}
               </div>
 
               <div className="max-h-48 overflow-y-auto space-y-2 custom-scrollbar">
@@ -488,57 +574,74 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                       <button
                         key={child.id}
                         onClick={() => handleSelectChild(child)}
-                        className="flex w-full items-center justify-between rounded-lg border border-stroke p-3 transition-all hover:border-primary hover:bg-primary/5 dark:border-strokedark"
+                        className="flex w-full items-center gap-3 rounded-lg border border-stroke p-3 transition-all hover:border-primary hover:bg-primary/5 dark:border-strokedark"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
-                            <BsPerson size={20} />
-                          </div>
-                          <div className="text-left">
-                            <p className="text-sm font-bold text-black dark:text-white">
-                              {child.first_name} {child.last_name}
-                            </p>
-                            <p className="text-[10px] uppercase text-gray-500 dark:text-gray-400">
-                              {child.sector || 'N/A'} • {ageMonths}m {ageMonths >= 60 ? '⚠️' : '✅'}
-                            </p>
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
+                          <BsPerson size={20} />
+                        </div>
+                        <div className="flex-1 min-w-0 text-left">
+                          <p className="font-bold text-black dark:text-white">
+                            {child.first_name} {child.last_name}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-gray-500 dark:text-gray-400">
+                            <span className="flex items-center gap-0.5">
+                              <BsGeoAlt size={10} />
+                              {child.sector || 'N/A'}
+                            </span>
+                            <span>•</span>
+                            <span className={ageMonths >= 60 ? 'text-yellow-500' : 'text-green-500'}>
+                              {ageMonths >= 60 ? '⚠️' : '✅'}
+                            </span>
                           </div>
                         </div>
                         <span className="text-xs font-bold text-primary opacity-0 transition-opacity group-hover:opacity-100">
-                          Select
+                          Select →
                         </span>
                       </button>
                     );
                   })
                 ) : searchQuery.length > 1 ? (
-                  <div className="py-4 text-center text-sm text-gray-500">
-                    No children found. Try a different search.
+                  <div className="flex flex-col items-center gap-2 py-8 text-center">
+                    <BsInfoCircle className="text-3xl text-gray-300 dark:text-gray-600" />
+                    <p className="text-sm text-gray-500 dark:text-gray-400">No children found</p>
+                    <p className="text-xs text-gray-400 dark:text-gray-500">Try a different search term</p>
                   </div>
                 ) : (
-                  <div className="py-4 text-center text-sm text-gray-400">
-                    Type at least 2 characters to search
+                  <div className="flex flex-col items-center gap-2 py-8 text-center">
+                    <BsSearch className="text-3xl text-gray-300 dark:text-gray-600" />
+                    <p className="text-sm text-gray-400 dark:text-gray-500">Type at least 2 characters to search</p>
                   </div>
                 )}
               </div>
             </div>
           ) : (
             /* Active Child Display */
-            <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 dark:bg-primary/10">
+            <div className="rounded-lg border-2 border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10 p-4 dark:from-primary/10 dark:to-primary/5">
               <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Active Patient</p>
-                  <h4 className="text-lg font-black text-black dark:text-white">
-                    {activeChild.first_name} {activeChild.last_name}
-                  </h4>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                    <span>{activeChild.sector || 'N/A'}</span>
-                    <span>•</span>
-                    <span>{activeChild.age_months || 0} Months</span>
-                    <span>•</span>
-                    <span className="capitalize">{activeChild.sex === 'M' ? 'Male' : 'Female'}</span>
-                    <span>•</span>
-                    <span className={triageResult.isUnderFive ? 'text-green-500' : 'text-yellow-500'}>
-                      {triageResult.isUnderFive ? 'Under 5 ✅' : 'Over 5 ⚠️'}
-                    </span>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
+                    <BsPersonCircle size={32} />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-primary">Active Patient</p>
+                    <h4 className="text-xl font-black text-black dark:text-white">
+                      {activeChild.first_name} {activeChild.last_name}
+                    </h4>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                      <span className="flex items-center gap-0.5">
+                        <BsGeoAlt size={12} />
+                        {activeChild.sector || 'N/A'}
+                      </span>
+                      <span>•</span>
+                      <span className="flex items-center gap-0.5">
+                        {getGenderIcon(activeChild.sex)}
+                        {activeChild.sex === 'M' ? 'Male' : activeChild.sex === 'F' ? 'Female' : 'Other'}
+                      </span>
+                      <span>•</span>
+                      <span className={triageResult.isUnderFive ? 'text-green-500' : 'text-yellow-500'}>
+                        {triageResult.isUnderFive ? 'Under 5 ✅' : 'Over 5 ⚠️'}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 {!initialChild && (
@@ -548,13 +651,25 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                       setSelectedChild(null);
                       setChildrenList([]);
                       setSearchQuery('');
+                      resetForm();
                     }}
-                    className="text-xs font-bold text-primary hover:underline"
+                    className="text-xs font-bold text-primary hover:underline transition-colors"
                     disabled={isSubmitting}
                   >
                     Change
                   </button>
                 )}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-primary/10 pt-3">
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${triageResult.color}`}>
+                  {triageResult.status || 'PENDING'}
+                </span>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                  {triageResult.ageGroup}
+                </span>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-500 dark:bg-gray-800 dark:text-gray-400">
+                  {triageResult.growthStage}
+                </span>
               </div>
             </div>
           )}
@@ -566,19 +681,19 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
               {alerts.length > 0 && (
                 <div className="space-y-2">
                   {alerts.map((msg, i) => (
-                    <div key={i} className="flex items-center gap-2 rounded-lg border border-red-100 bg-red-50 p-3 text-xs font-bold text-red-700 dark:border-red-900/20 dark:bg-red-900/20 dark:text-red-400">
-                      <BsExclamationTriangleFill className="shrink-0" />
+                    <div key={i} className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700 dark:border-red-900/30 dark:bg-red-900/20 dark:text-red-400">
+                      <BsExclamationTriangleFill className="mt-0.5 shrink-0" size={14} />
                       <span>{msg}</span>
                     </div>
                   ))}
                 </div>
               )}
 
-              {/* Status Display - Enhanced */}
+              {/* Status Display */}
               <div className="grid grid-cols-2 gap-3">
-                <div className={`rounded-lg border border-stroke p-3 transition-colors ${triageResult.bg}`}>
+                <div className={`rounded-lg border-2 p-3 transition-colors ${triageResult.bg} ${triageResult.color}`}>
                   <span className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">Status (WHZ)</span>
-                  <p className={`text-xl font-black ${triageResult.color}`}>
+                  <p className={`text-2xl font-black ${triageResult.color}`}>
                     {triageResult.label}
                     <span className="ml-1 text-sm font-normal opacity-70">
                       ({triageResult.whz || '--'})
@@ -588,8 +703,8 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                 </div>
                 <div className="rounded-lg border border-stroke bg-gray-50 p-3 dark:bg-meta-4/50">
                   <span className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">MUAC</span>
-                  <p className="text-xl font-black text-black dark:text-white">
-                    {muac || '--'} cm
+                  <p className="text-2xl font-black text-black dark:text-white">
+                    {muac || '--'} <span className="text-sm font-normal text-gray-500">cm</span>
                   </p>
                   <p className="text-[10px] text-gray-400">
                     {muac && parseFloat(muac) < 115 ? 'SAM ⚠️' :
@@ -599,14 +714,14 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                 </div>
                 <div className="rounded-lg border border-stroke bg-gray-50 p-3 dark:bg-meta-4/50">
                   <span className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">WAZ</span>
-                  <p className="text-xl font-black text-black dark:text-white">
+                  <p className="text-2xl font-black text-black dark:text-white">
                     {zScores.waz || '--'}
                   </p>
                   <p className="text-[10px] text-gray-400">Weight-for-Age</p>
                 </div>
                 <div className="rounded-lg border border-stroke bg-gray-50 p-3 dark:bg-meta-4/50">
                   <span className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">HAZ</span>
-                  <p className="text-xl font-black text-black dark:text-white">
+                  <p className="text-2xl font-black text-black dark:text-white">
                     {zScores.haz || '--'}
                   </p>
                   <p className="text-[10px] text-gray-400">Height-for-Age</p>
@@ -630,79 +745,265 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                 </div>
               </div>
 
-              {/* Input Fields */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
-                    Weight (kg)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                      <BsFillBagFill size={14} />
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder="0.00"
-                      value={weight}
-                      onChange={(e) => setWeight(e.target.value)}
-                      className="w-full rounded-lg border border-stroke bg-transparent py-3 pl-10 pr-4 outline-none focus:border-primary dark:border-strokedark dark:bg-form-input dark:text-white"
-                      required
-                      disabled={isSubmitting}
-                    />
+              {/* WHO Standard Measurements - Required Fields */}
+              <div className="border-b border-stroke pb-3 dark:border-strokedark">
+                <h4 className="mb-3 text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                  <BsHeartPulse className="inline mr-1" size={12} />
+                  Required Measurements (WHO Standards)
+                </h4>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Weight (kg) <span className="text-danger">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                        <BsFillBagFill size={14} />
+                      </span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={weight}
+                        onChange={(e) => setWeight(e.target.value)}
+                        className="w-full rounded-lg border border-stroke bg-gray-50 py-3 pl-10 pr-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
                   </div>
-                </div>
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
-                    Height (cm)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                      <BsRulers size={14} />
-                    </span>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Height (cm) <span className="text-danger">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                        <BsRulers size={14} />
+                      </span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        placeholder="0.0"
+                        value={height}
+                        onChange={(e) => setHeight(e.target.value)}
+                        className="w-full rounded-lg border border-stroke bg-gray-50 py-3 pl-10 pr-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                        required
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      MUAC (cm) <span className="text-danger">*</span>
+                    </label>
                     <input
                       type="number"
                       step="0.1"
                       min="0"
                       placeholder="0.0"
-                      value={height}
-                      onChange={(e) => setHeight(e.target.value)}
-                      className="w-full rounded-lg border border-stroke bg-transparent py-3 pl-10 pr-4 outline-none focus:border-primary dark:border-strokedark dark:bg-form-input dark:text-white"
+                      value={muac}
+                      onChange={(e) => setMuac(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
                       required
                       disabled={isSubmitting}
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
-                    MUAC (cm)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    placeholder="0.0"
-                    value={muac}
-                    onChange={(e) => setMuac(e.target.value)}
-                    className="w-full rounded-lg border border-stroke bg-transparent py-3 px-4 outline-none focus:border-primary dark:border-strokedark dark:bg-form-input dark:text-white"
-                    required
-                    disabled={isSubmitting}
-                  />
+              </div>
+
+              {/* Optional WHO Measurements */}
+              <div className="border-b border-stroke pb-3 dark:border-strokedark">
+                <h4 className="mb-3 text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                  <BsPlusCircle className="inline mr-1" size={12} />
+                  Optional Measurements
+                </h4>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Head Circumference (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="0.0"
+                      value={headCircumference}
+                      onChange={(e) => setHeadCircumference(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Mid-Upper Arm Circumference (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="0.0"
+                      value={midUpperArm}
+                      onChange={(e) => setMidUpperArm(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Chest Circumference (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="0.0"
+                      value={chestCircumference}
+                      onChange={(e) => setChestCircumference(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Skinfold Thickness (mm)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      placeholder="0.0"
+                      value={skinfoldThickness}
+                      onChange={(e) => setSkinfoldThickness(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Previous Measurement Info */}
+              {/* Clinical Notes */}
+              <div className="border-b border-stroke pb-3 dark:border-strokedark">
+                <h4 className="mb-3 text-xs font-bold uppercase text-gray-500 dark:text-gray-400">
+                  <BsClipboard className="inline mr-1" size={12} />
+                  Clinical Information
+                </h4>
+                <div className="space-y-3">
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Symptoms
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Fever, cough, diarrhea..."
+                      value={symptoms}
+                      onChange={(e) => setSymptoms(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Diagnosis
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Severe Acute Malnutrition"
+                      value={diagnosis}
+                      onChange={(e) => setDiagnosis(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                      Treatment Given
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g., Therapeutic feeding, Antibiotics..."
+                      value={treatment}
+                      onChange={(e) => setTreatment(e.target.value)}
+                      className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                        <BsHospital className="inline mr-1" size={12} />
+                        Referral Required?
+                      </label>
+                      <div className="flex items-center gap-4">
+                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                          <input
+                            type="radio"
+                            checked={referralRequired === true}
+                            onChange={() => setReferralRequired(true)}
+                            className="h-4 w-4 text-primary focus:ring-primary"
+                            disabled={isSubmitting}
+                          />
+                          Yes
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                          <input
+                            type="radio"
+                            checked={referralRequired === false}
+                            onChange={() => setReferralRequired(false)}
+                            className="h-4 w-4 text-primary focus:ring-primary"
+                            disabled={isSubmitting}
+                          />
+                          No
+                        </label>
+                      </div>
+                    </div>
+                    {referralRequired && (
+                      <div>
+                        <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                          Referral To
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g., Hospital, Nutrition Center..."
+                          value={referralTo}
+                          onChange={(e) => setReferralTo(e.target.value)}
+                          className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all"
+                          disabled={isSubmitting}
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400">
+                  <BsFileMedical className="inline mr-1" size={12} />
+                  Additional Notes
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Additional observations or comments..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full rounded-lg border border-stroke bg-gray-50 py-3 px-4 outline-none focus:border-primary focus:bg-white dark:border-strokedark dark:bg-meta-4 dark:text-white dark:focus:bg-boxdark transition-all resize-none"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              {/* Previous Measurement */}
               {history.length > 0 && (
                 <div className="rounded-lg border border-stroke bg-gray-50 p-3 dark:bg-meta-4/50">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-gray-500 dark:text-gray-400">Previous Measurement</span>
+                    <span className="font-medium text-gray-500 dark:text-gray-400">Previous Measurement</span>
                     <span className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
                       <BsClock size={12} />
                       {new Date(history[0].recorded_at).toLocaleDateString()}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center justify-between">
+                  <div className="mt-2 flex items-center justify-between">
                     <div className="flex items-center gap-4 text-sm">
                       <span>
                         <span className="text-gray-500">Weight:</span>
@@ -717,13 +1018,13 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
                         <span className="ml-1 font-medium text-black dark:text-white">{history[0].muac}cm</span>
                       </span>
                     </div>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 font-bold">
                       {getTrendIcon()}
                     </div>
                   </div>
-                  <div className="mt-1 text-xs">
+                  <div className="mt-1 flex items-center gap-2 text-xs">
                     <span className="text-gray-500">Status:</span>
-                    <span className={`ml-1 font-bold ${history[0].status === 'SAM' ? 'text-red-500' : history[0].status === 'MAM' ? 'text-orange-500' : 'text-green-500'}`}>
+                    <span className={`font-bold ${history[0].status === 'SAM' ? 'text-red-500' : history[0].status === 'MAM' ? 'text-orange-500' : 'text-green-500'}`}>
                       {history[0].status || 'N/A'}
                     </span>
                   </div>
@@ -734,7 +1035,7 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting || !triageResult.whz}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-4 font-bold text-white shadow-lg transition-all hover:bg-primary/90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-4 font-bold text-white shadow-lg shadow-primary/30 transition-all hover:shadow-xl hover:shadow-primary/40 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
