@@ -1,8 +1,9 @@
 /* src/App.tsx */
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { useAuth } from './src/hooks/useAuth';
+import { useAuth, AuthProvider } from './src/hooks/useAuth';
 import DefaultLayout from './src/layout/DefaultLayout';
+import { Toaster } from 'react-hot-toast';
 
 // Admin Pages
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
@@ -23,7 +24,37 @@ import Profile from './pages/Profile';
 import SignIn from './pages/authentication/SignIn';
 import SignUp from './pages/authentication/SignUp';
 
-function App() {
+// Not Authorized Page
+import NotAuthorized from './pages/NotAuthorized';
+
+// Protected Route Component
+const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) => {
+  const { role, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-white dark:bg-boxdark">
+        <div className="text-center">
+          <div className="h-16 w-16 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!role) {
+    return <Navigate to="/auth/signin" state={{ from: location.pathname }} replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to="/not-authorized" replace />;
+  }
+
+  return <>{children}</>;
+};
+
+function AppContent() {
   const { role, loading } = useAuth();
   const { pathname } = useLocation();
 
@@ -34,95 +65,133 @@ function App() {
   if (loading) {
     return (
       <div className="flex h-screen items-center justify-center bg-white dark:bg-boxdark">
-        <div className="h-16 w-16 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
+        <div className="text-center">
+          <div className="h-16 w-16 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <Routes>
-      {/* 1. Public Routes - Prevent logged-in users from seeing signin/signup */}
-      <Route 
-        path="/auth/signin" 
-        element={role ? <Navigate to={`/${role}`} replace /> : <SignIn />} 
-      />
-      <Route 
-        path="/auth/signup" 
-        element={role ? <Navigate to={`/${role}`} replace /> : <SignUp />} 
-      />
-
-      {/* 2. Protected Admin Routes */}
-      <Route
-        path="/admin"
-        element={
-          role === 'admin' ? (
-            <DefaultLayout />
-          ) : (
-            <Navigate to="/auth/signin" state={{ from: pathname }} replace />
-          )
-        }
-      >
-        <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<AdminDashboardHome />} />
-        <Route path="advisors/list" element={<AdminAdvisorList />} />
-        <Route path="parents/list" element={<AdminParentList />} />
-        <Route path="children/records" element={<AdminChildRecords />} />
-        <Route path="measurements" element={<MeasurementsPage />} />
-        <Route path="profile" element={<Profile />} />
-      </Route>
-
-      {/* 3. Protected Advisor Routes */}
-      <Route
-        path="/advisor"
-        element={
-          role === 'advisor' ? (
-            <DefaultLayout />
-          ) : (
-            <Navigate to="/auth/signin" state={{ from: pathname }} replace />
-          )
-        }
-      >
-        <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<AdvisorDashboardHome />} />
-        <Route path="register-child" element={<div>Register Child Component</div>} />
-        <Route path="measurements" element={<MeasurementsPage />} />
-        <Route path="records" element={<div>My Sector Records Component</div>} />
-        <Route path="profile" element={<Profile />} />
-      </Route>
-
-      {/* 4. Protected Parent Routes */}
-      <Route
-        path="/parent"
-        element={
-          role === 'parent' ? (
-            <DefaultLayout />
-          ) : (
-            <Navigate to="/auth/signin" state={{ from: pathname }} replace />
-          )
-        }
-      >
-        <Route index element={<Navigate to="dashboard" replace />} />
-        <Route path="dashboard" element={<ParentDashboardHome />} />
-        <Route path="growth" element={<ParentDashboardHome />} />
-        <Route path="wellness-ai" element={<WellnessAI />} />
-        <Route path="profile" element={<Profile />} />
-      </Route>
-
-      {/* 5. Global Entry Redirect */}
-      <Route
-        path="/"
-        element={
-          !role ? (
-            <Navigate to="/auth/signin" replace />
-          ) : (
-            <Navigate to={`/${role}/dashboard`} replace />
-          )
-        }
+    <>
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: '#fff',
+            color: '#1C2434',
+            borderRadius: '12px',
+            padding: '16px',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
+          },
+          success: {
+            icon: '✅',
+            style: {
+              background: '#F0FDF4',
+              color: '#166534',
+              border: '1px solid #BBF7D0',
+            },
+          },
+          error: {
+            icon: '❌',
+            style: {
+              background: '#FEF2F2',
+              color: '#991B1B',
+              border: '1px solid #FECACA',
+            },
+          },
+        }}
       />
 
-      {/* Catch-all */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      <Routes>
+        {/* Public Routes */}
+        <Route
+          path="/auth/signin"
+          element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignIn />}
+        />
+        <Route
+          path="/auth/signup"
+          element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignUp />}
+        />
+
+        {/* Admin Routes */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DefaultLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<AdminDashboardHome />} />
+          <Route path="advisors" element={<AdminAdvisorList />} />
+          <Route path="parents" element={<AdminParentList />} />
+          <Route path="children" element={<AdminChildRecords />} />
+          <Route path="measurements" element={<MeasurementsPage />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
+
+        {/* Advisor Routes */}
+        <Route
+          path="/advisor"
+          element={
+            <ProtectedRoute allowedRoles={['advisor']}>
+              <DefaultLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<AdvisorDashboardHome />} />
+          <Route path="children" element={<AdminChildRecords />} />
+          <Route path="measurements" element={<MeasurementsPage />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
+
+        {/* Parent Routes */}
+        <Route
+          path="/parent"
+          element={
+            <ProtectedRoute allowedRoles={['parent']}>
+              <DefaultLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<ParentDashboardHome />} />
+          <Route path="wellness-ai" element={<WellnessAI />} />
+          <Route path="profile" element={<Profile />} />
+        </Route>
+
+        {/* Not Authorized */}
+        <Route path="/not-authorized" element={<NotAuthorized />} />
+
+        {/* Root Redirect */}
+        <Route
+          path="/"
+          element={
+            !role ? (
+              <Navigate to="/auth/signin" replace />
+            ) : (
+              <Navigate to={`/${role}/dashboard`} replace />
+            )
+          }
+        />
+
+        {/* Catch-all */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }
 

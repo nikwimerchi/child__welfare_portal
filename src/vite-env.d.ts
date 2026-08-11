@@ -1,5 +1,11 @@
+/* vite-env.d.ts */
 /// <reference types="vite/client" />
 
-declare module "*.css";
-declare module "*.png";
-declare module "*.svg";
+interface ImportMetaEnv {
+    readonly VITE_SUPABASE_URL: string;
+    readonly VITE_SUPABASE_ANON_KEY: string;
+}
+
+interface ImportMeta {
+    readonly env: ImportMetaEnv;
+}
