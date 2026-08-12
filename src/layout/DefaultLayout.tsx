@@ -33,6 +33,7 @@ const DefaultLayout = () => {
   );
 
   const renderSidebar = () => {
+    // Include all required props for all sidebar types
     const sharedProps = {
       sidebarExpanded,
       setSidebarExpanded,
@@ -44,7 +45,7 @@ const DefaultLayout = () => {
       case 'admin':
         return <AdminSidebar {...sharedProps} />;
       case 'advisor':
-        return <AdvisorSidebar {...sharedProps} />
+        return <AdvisorSidebar {...sharedProps} />;
       case 'parent':
         return <ParentSidebar {...sharedProps} />;
       default:
@@ -55,8 +56,11 @@ const DefaultLayout = () => {
   return (
     <div className="dark:bg-boxdark-2 dark:text-bodydark min-h-screen transition-colors duration-300">
       <div className="flex h-screen overflow-hidden">
-        {/* 1. Sidebar remains at z-999 (standard for this template) */}
-        {renderSidebar()}
+        {/* Sidebar - Fixed position for mobile, relative for desktop */}
+        <div className={`fixed inset-y-0 left-0 z-[999] transition-transform duration-300 lg:relative lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}>
+          {renderSidebar()}
+        </div>
 
         {/* Mobile Overlay */}
         {isMobileMenuOpen && (
@@ -66,10 +70,9 @@ const DefaultLayout = () => {
           />
         )}
 
-        {/* 2. Main Content Wrapper: z-index adjusted to keep Header dropdowns on top */}
-        <div className="relative z-1 flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full bg-gray-50 dark:bg-meta-4/10">
-          
-          {/* 3. Header: Pinned to z-50 to ensure dropdowns clear the <main> content */}
+        {/* Main Content */}
+        <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full bg-gray-50 dark:bg-meta-4/10">
+          {/* Header */}
           <div className="sticky top-0 z-50">
             <Header
               sidebarExpanded={sidebarExpanded}

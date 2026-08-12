@@ -1,127 +1,129 @@
-/* src/components/Sidebar/advisor.tsx */
-import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
+import { useState } from 'react';
 import {
   BsSpeedometer2,
   BsPeople,
   BsCalendarCheck,
   BsChatLeftText,
   BsPersonGear,
-  BsBoxArrowRight,
-  BsArrowLeft,
-  BsPlusCircle
+  BsChevronDown,
+  BsPlusCircle,
+  BsHeartPulse,
+  BsClipboard2Heart
 } from 'react-icons/bs';
 
-interface SidebarProps {
+interface AdvisorSideBarProps {
   sidebarExpanded: boolean;
   setSidebarExpanded: (arg: boolean) => void;
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (arg: boolean) => void;
 }
 
-const AdvisorSidebar = ({
+const AdvisorSideBar = ({
   sidebarExpanded,
   setSidebarExpanded,
   isMobileMenuOpen,
   setIsMobileMenuOpen
-}: SidebarProps) => {
-  const location = useLocation();
+}: AdvisorSideBarProps) => {
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(['Main', 'Management']);
 
-  const menuItems = [
+  const menuGroups = [
     {
-      title: 'Dashboard',
-      path: '/advisor/dashboard',
-      icon: <BsSpeedometer2 size={20} />,
+      label: 'Main',
+      items: [
+        { label: 'Dashboard', path: '/advisor/dashboard', icon: <BsSpeedometer2 size={20} /> },
+        { label: 'Register Child', path: '/advisor/register-child', icon: <BsPlusCircle size={20} /> },
+        { label: 'My Sector Records', path: '/advisor/records', icon: <BsPeople size={20} /> },
+        { label: 'Children', path: '/advisor/children', icon: <BsHeartPulse size={20} /> },
+      ]
     },
     {
-      title: 'Register Child',
-      path: '/advisor/register-child',
-      icon: <BsPlusCircle size={20} />,
+      label: 'Management',
+      items: [
+        { label: 'Measurements', path: '/advisor/measurements', icon: <BsCalendarCheck size={20} /> },
+        { label: 'Health Records', path: '/advisor/health-records', icon: <BsClipboard2Heart size={20} /> },
+        { label: 'Messages', path: '/advisor/messages', icon: <BsChatLeftText size={20} /> },
+      ]
     },
     {
-      title: 'My Sector Records',
-      path: '/advisor/records',
-      icon: <BsPeople size={20} />,
-    },
-    {
-      title: 'Measurements',
-      path: '/advisor/measurements',
-      icon: <BsCalendarCheck size={20} />,
-    },
-    {
-      title: 'Messages',
-      path: '/advisor/messages',
-      icon: <BsChatLeftText size={20} />,
-    },
-    {
-      title: 'Profile Settings',
-      path: '/advisor/settings',
-      icon: <BsPersonGear size={20} />,
-    },
+      label: 'Settings',
+      items: [
+        { label: 'Profile Settings', path: '/advisor/settings', icon: <BsPersonGear size={20} /> },
+      ]
+    }
   ];
 
+  const toggleGroup = (label: string) => {
+    setExpandedGroups(prev =>
+      prev.includes(label)
+        ? prev.filter(g => g !== label)
+        : [...prev, label]
+    );
+  };
+
+  const handleNavClick = () => {
+    if (isMobileMenuOpen) {
+      setIsMobileMenuOpen(false);
+    }
+  };
+
   return (
-    <aside
-      className={`absolute left-0 top-0 z-9999 flex h-screen w-72.5 flex-col overflow-y-hidden bg-black duration-300 ease-linear dark:bg-boxdark lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-    >
-      {/* SIDEBAR HEADER */}
-      <div className="flex items-center justify-between gap-2 px-6 py-5.5 lg:py-6.5">
-        <NavLink to="/advisor/dashboard">
-          <h1 className="text-2xl font-bold text-white">
-            CFW<span className="text-primary">Portal</span>
-          </h1>
-          <p className="text-xs text-bodydark2">Advisor Interface</p>
-        </NavLink>
+    <div className="flex h-full flex-col">
+      <nav className={`flex-1 overflow-y-auto custom-scrollbar py-2 ${sidebarExpanded ? 'px-4 lg:px-6' : 'lg:px-2'}`}>
+        {menuGroups.map((group) => (
+          <div key={group.label} className="mb-4">
+            <button
+              onClick={() => toggleGroup(group.label)}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-bodydark2 transition-all hover:text-white ${!sidebarExpanded ? 'lg:justify-center' : ''}`}
+            >
+              <span className={`transition-all duration-200 ${!sidebarExpanded ? 'lg:hidden' : ''}`}>
+                {group.label}
+              </span>
+              <BsChevronDown
+                size={12}
+                className={`transition-all duration-200 ${expandedGroups.includes(group.label) ? 'rotate-180' : ''} ${!sidebarExpanded ? 'lg:hidden' : ''}`}
+              />
+            </button>
 
-        {/* Close Button for Mobile */}
-        <button
-          onClick={() => setIsMobileMenuOpen(false)}
-          className="block lg:hidden text-white hover:text-primary transition-colors"
-        >
-          <BsArrowLeft size={24} />
-        </button>
-      </div>
-
-      <div className="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear">
-        {/* SIDEBAR MENU */}
-        <nav className="mt-5 py-4 px-4 lg:mt-9 lg:px-6">
-          <div>
-            <h3 className="mb-4 ml-4 text-sm font-semibold text-bodydark2 uppercase tracking-widest">
-              Menu
-            </h3>
-
-            <ul className="mb-6 flex flex-col gap-1.5">
-              {menuItems.map((item, index) => (
-                <li key={index}>
-                  <NavLink
-                    to={item.path}
-                    onClick={() => setIsMobileMenuOpen(false)} // Auto-close on mobile after click
-                    className={`group relative flex items-center gap-2.5 rounded-sm py-2 px-4 font-medium text-bodydark1 duration-300 ease-in-out hover:bg-graydark dark:hover:bg-meta-4 ${location.pathname === item.path && 'bg-graydark dark:bg-meta-4 text-white'
-                      }`}
-                  >
-                    {item.icon}
-                    {item.title}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+            {expandedGroups.includes(group.label) && (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <li key={item.path}>
+                    <NavLink
+                      to={item.path}
+                      onClick={handleNavClick}
+                      className={({ isActive }) =>
+                        `group relative flex items-center gap-3 rounded-xl py-2.5 px-4 font-medium transition-all duration-200
+                        ${isActive
+                          ? 'bg-primary/20 text-white shadow-glow'
+                          : 'text-bodydark2 hover:bg-white/5 hover:text-white'
+                        }
+                        ${!sidebarExpanded ? 'lg:justify-center lg:px-2' : ''}`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary shadow-lg shadow-primary/30" />
+                          )}
+                          <span className={`flex-shrink-0 ${isActive ? 'text-primary' : 'text-bodydark2 group-hover:text-white'}`}>
+                            {item.icon}
+                          </span>
+                          <span className={`whitespace-nowrap text-sm transition-all duration-200 ${!sidebarExpanded && 'lg:opacity-0 lg:w-0 lg:overflow-hidden'}`}>
+                            {item.label}
+                          </span>
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </nav>
-
-        {/* LOGOUT SECTION */}
-        <div className="mt-auto px-6 py-10">
-          <button
-            className="flex items-center gap-2.5 font-medium text-bodydark1 duration-300 ease-in-out hover:text-white"
-            onClick={() => {/* Add your supabase logout logic here */ }}
-          >
-            <BsBoxArrowRight size={20} />
-            Log Out
-          </button>
-        </div>
-      </div>
-    </aside>
+        ))}
+      </nav>
+    </div>
   );
 };
 
-export default AdvisorSidebar;
+export default AdvisorSideBar;

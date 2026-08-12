@@ -1,98 +1,135 @@
-import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { useState } from 'react';
 import {
+  BsHouseHeart,
   BsHeartPulse,
   BsGraphUpArrow,
+  BsCalendarCheck,
   BsChatLeftDots,
+  BsClipboard2Heart,
   BsPersonGear,
-  BsArrowLeft,
-  BsBoxArrowRight
+  BsChevronDown,
+  BsBell,
+  BsQuestionCircle
 } from 'react-icons/bs';
 
 interface ParentSideBarProps {
+  sidebarExpanded: boolean;
+  setSidebarExpanded: (arg: boolean) => void;
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (arg: boolean) => void;
-  onLogout?: () => void;
 }
 
 const ParentSideBar = ({
+  sidebarExpanded,
+  setSidebarExpanded,
   isMobileMenuOpen,
-  setIsMobileMenuOpen,
-  onLogout
+  setIsMobileMenuOpen
 }: ParentSideBarProps) => {
+  const [expandedGroups, setExpandedGroups] = useState<string[]>(['Main', 'Health']);
 
-  const navLinkStyle = `group relative flex items-center gap-2.5 rounded-sm py-2 px-4 
-    font-bold text-white/90 duration-300 ease-in-out hover:bg-white/10 hover:text-white`;
-
-  const parentItems = [
-    { label: 'Dashboard', path: '/parent/dashboard', icon: <BsHeartPulse size={18} /> },
-    { label: 'Growth Progress', path: '/parent/growth', icon: <BsGraphUpArrow size={18} /> },
-    { label: 'AI Assistant', path: '/parent/wellness-ai', icon: <BsChatLeftDots size={18} /> },
+  const menuGroups = [
+    {
+      label: 'Main',
+      items: [
+        { label: 'Dashboard', path: '/parent/dashboard', icon: <BsHouseHeart size={20} /> },
+        { label: 'My Children', path: '/parent/children', icon: <BsHeartPulse size={20} />, badge: 3 },
+        { label: 'Growth Progress', path: '/parent/growth', icon: <BsGraphUpArrow size={20} /> },
+      ]
+    },
+    {
+      label: 'Health',
+      items: [
+        { label: 'Measurements', path: '/parent/measurements', icon: <BsCalendarCheck size={20} />, badge: 2 },
+        { label: 'Health Records', path: '/parent/records', icon: <BsClipboard2Heart size={20} /> },
+        { label: 'AI Assistant', path: '/parent/wellness-ai', icon: <BsChatLeftDots size={20} /> },
+      ]
+    },
+    {
+      label: 'Settings',
+      items: [
+        { label: 'Profile Settings', path: '/parent/settings', icon: <BsPersonGear size={20} /> },
+        { label: 'Notifications', path: '/parent/notifications', icon: <BsBell size={20} /> },
+        { label: 'Help & Support', path: '/parent/help', icon: <BsQuestionCircle size={20} /> },
+      ]
+    }
   ];
 
+  const toggleGroup = (label: string) => {
+    setExpandedGroups(prev =>
+      prev.includes(label)
+        ? prev.filter(g => g !== label)
+        : [...prev, label]
+    );
+  };
+
+  const handleNavClick = () => {
+    if (isMobileMenuOpen) {
+      setIsMobileMenuOpen(false);
+    }
+  };
+
   return (
-    <aside
-      className={`absolute left-0 top-0 z-9999 flex h-screen w-72.5 flex-col overflow-y-hidden bg-black duration-300 ease-linear dark:bg-boxdark lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-    >
-      {/* SIDEBAR HEADER */}
-      <div className="flex items-center justify-between gap-2 px-6 py-5.5 lg:py-6.5">
-        <NavLink to="/parent/dashboard">
-          <h1 className="text-2xl font-bold text-white">
-            CFW<span className="text-primary">Portal</span>
-          </h1>
+    <div className="flex h-full flex-col">
+      <nav className={`flex-1 overflow-y-auto custom-scrollbar py-2 ${sidebarExpanded ? 'px-4 lg:px-6' : 'lg:px-2'}`}>
+        {menuGroups.map((group) => (
+          <div key={group.label} className="mb-4">
+            <button
+              onClick={() => toggleGroup(group.label)}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-bodydark2 transition-all hover:text-white ${!sidebarExpanded ? 'lg:justify-center' : ''}`}
+            >
+              <span className={`transition-all duration-200 ${!sidebarExpanded ? 'lg:hidden' : ''}`}>
+                {group.label}
+              </span>
+              <BsChevronDown
+                size={12}
+                className={`transition-all duration-200 ${expandedGroups.includes(group.label) ? 'rotate-180' : ''} ${!sidebarExpanded ? 'lg:hidden' : ''}`}
+              />
+            </button>
 
-        </NavLink>
-
-        <button
-          onClick={() => setIsMobileMenuOpen(false)}
-          aria-label="Close sidebar"
-          className="block lg:hidden text-white hover:text-primary transition-colors"
-        >
-          <BsArrowLeft size={24} />
-        </button>
-      </div>
-
-      <div className="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear">
-        <nav className="mt-5 py-4 px-4 lg:mt-9 lg:px-6">
-          <div>
-            <h3 className="mb-4 ml-4 text-sm font-semibold text-bodydark2 uppercase tracking-widest">
-              Parent Menu
-            </h3>
-
-            <ul className="mb-6 flex flex-col gap-1.5">
-              {parentItems.map((item) => (
-                <li key={item.path}>
-                  <NavLink
-                    to={item.path}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `${navLinkStyle} ${isActive ? 'bg-white/10 text-white' : ''}`
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-
-                        {isActive && (
-                          <span className="absolute left-0 top-0 h-full w-1 bg-primary rounded-r-sm"></span>
-                        )}
-
-                        <span className={`transition-colors duration-200 ${isActive ? 'text-primary' : 'text-white/70 group-hover:text-white'
-                          }`}>
-                          {item.icon}
-                        </span>
-
-                        {item.label}
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
+            {expandedGroups.includes(group.label) && (
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {group.items.map((item) => (
+                  <li key={item.path}>
+                    <NavLink
+                      to={item.path}
+                      onClick={handleNavClick}
+                      className={({ isActive }) =>
+                        `group relative flex items-center gap-3 rounded-xl py-2.5 px-4 font-medium transition-all duration-200
+                        ${isActive
+                          ? 'bg-primary/20 text-white shadow-glow'
+                          : 'text-bodydark2 hover:bg-white/5 hover:text-white'
+                        }
+                        ${!sidebarExpanded ? 'lg:justify-center lg:px-2' : ''}`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary shadow-lg shadow-primary/30" />
+                          )}
+                          <span className={`flex-shrink-0 ${isActive ? 'text-primary' : 'text-bodydark2 group-hover:text-white'}`}>
+                            {item.icon}
+                          </span>
+                          <span className={`whitespace-nowrap text-sm transition-all duration-200 ${!sidebarExpanded && 'lg:opacity-0 lg:w-0 lg:overflow-hidden'}`}>
+                            {item.label}
+                          </span>
+                          {item.badge && (
+                            <span className={`ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold text-white ${!sidebarExpanded ? 'lg:hidden' : ''}`}>
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </nav>
-      </div>
-    </aside>
+        ))}
+      </nav>
+    </div>
   );
 };
 

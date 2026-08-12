@@ -1,44 +1,107 @@
 import React from 'react';
-import ReactApexChart from 'react-apexcharts';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  Cell
+} from 'recharts';
 
-interface RegistrationChartProps {
-  data: {
-    month: string;
-    advisors: number;
-    families: number;
-    children: number;
-  }[];
-  loading: boolean;
+interface ChartData {
+  month: string;
+  advisors: number;
+  families: number;
+  children: number;
 }
 
-const RegistrationChart: React.FC<RegistrationChartProps> = ({ data, loading }) => {
-  const options: any = {
-    chart: {
-      type: 'area',
-      toolbar: { show: false },
-    },
-    colors: ['#3C50E0', '#80CAEE', '#10B981'],
-    xaxis: {
-      categories: data.map((d) => d.month),
-    },
-    stroke: { curve: 'smooth' },
-  };
+interface RegistrationChartProps {
+  data: ChartData[];
+  loading?: boolean;
+}
 
-  const series = [
-    { name: 'Advisors', data: data.map((d) => d.advisors) },
-    { name: 'Families', data: data.map((d) => d.families) },
-    { name: 'Children', data: data.map((d) => d.children) },
-  ];
+const COLORS = {
+  advisors: '#3B82F6',
+  families: '#22C55E',
+  children: '#EF4444'
+};
 
+const RegistrationChart: React.FC<RegistrationChartProps> = ({ data, loading = false }) => {
   if (loading) {
-    return <div className="h-80 w-full animate-pulse bg-gray-200 rounded-sm"></div>;
+    return (
+      <div className="flex h-80 items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex h-80 items-center justify-center text-gray-500 dark:text-gray-400">
+        No data available
+      </div>
+    );
   }
 
   return (
-    <div className="rounded-sm border border-stroke bg-white p-5 shadow-default dark:border-strokedark dark:bg-boxdark">
-      <h3 className="mb-4 text-xl font-bold text-black dark:text-white">Registration Trends</h3>
-      <ReactApexChart options={options} series={series} type="area" height={350} />
-    </div>
+    <ResponsiveContainer width="100%" height={320}>
+      <BarChart
+        data={data}
+        margin={{
+          top: 20,
+          right: 30,
+          left: 20,
+          bottom: 5,
+        }}
+      >
+        <CartesianGrid strokeDasharray="3 3" stroke="#374151" opacity={0.1} />
+        <XAxis
+          dataKey="month"
+          stroke="#6B7280"
+          tick={{ fill: '#6B7280' }}
+        />
+        <YAxis
+          stroke="#6B7280"
+          tick={{ fill: '#6B7280' }}
+          allowDecimals={false}
+        />
+        <Tooltip
+          contentStyle={{
+            backgroundColor: 'var(--bg-boxdark)',
+            border: '1px solid var(--border-strokedark)',
+            borderRadius: '8px',
+            color: 'white'
+          }}
+          cursor={{ fill: 'rgba(0,0,0,0.05)' }}
+        />
+        <Legend
+          wrapperStyle={{
+            color: '#6B7280'
+          }}
+        />
+        <Bar
+          dataKey="advisors"
+          name="Advisors"
+          fill={COLORS.advisors}
+          radius={[4, 4, 0, 0]}
+        />
+        <Bar
+          dataKey="families"
+          name="Families"
+          fill={COLORS.families}
+          radius={[4, 4, 0, 0]}
+        />
+        <Bar
+          dataKey="children"
+          name="Children"
+          fill={COLORS.children}
+          radius={[4, 4, 0, 0]}
+        />
+      </BarChart>
+    </ResponsiveContainer>
   );
 };
 

@@ -1,4 +1,4 @@
-/* src/App.tsx */
+// src/App.tsx
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, AuthProvider } from './src/hooks/useAuth';
@@ -11,6 +11,7 @@ import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
+import AuditLogs from './pages/admin/AuditLogs'; // ✅ Add this import
 
 // Advisor Pages
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
@@ -131,6 +132,7 @@ function AppContent() {
           <Route path="parents" element={<AdminParentList />} />
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
+          <Route path="audit-logs" element={<AuditLogs />} /> {/* ✅ Add this route */}
           <Route path="profile" element={<Profile />} />
         </Route>
 
