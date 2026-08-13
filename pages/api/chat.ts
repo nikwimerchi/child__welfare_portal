@@ -1,11 +1,16 @@
+<<<<<<< HEAD
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
+=======
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
+>>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7
 
-type ChatMessage = {
-    role: 'user' | 'assistant';
-    content: string;
-};
+export default defineConfig({
+    plugins: [react()],
 
+<<<<<<< HEAD
 const getEnv = () => {
     const openAIApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -155,3 +160,47 @@ Remember: You are a supportive assistant, not a medical professional. Always def
         });
     }
 }
+=======
+    resolve: {
+        alias: {
+            '@': fileURLToPath(new URL('./src', import.meta.url)),
+        },
+    },
+
+    server: {
+        port: 5173,
+        host: true,
+        proxy: {
+            '/api': {
+                target: 'http://localhost:3000', // Your backend server
+                changeOrigin: true,
+            },
+        },
+    },
+
+    build: {
+        outDir: 'dist',
+        sourcemap: true,
+        rollupOptions: {
+            output: {
+                manualChunks(id) {
+                    if (id.includes('node_modules')) {
+                        if (id.includes('react') || id.includes('react-dom')) {
+                            return 'vendor-react';
+                        }
+                        if (id.includes('openai') || id.includes('@supabase')) {
+                            return 'vendor-ai';
+                        }
+                        return 'vendor-other';
+                    }
+                }
+            }
+        },
+        chunkSizeWarningLimit: 2000,
+    },
+
+    css: {
+        postcss: './postcss.config.js',
+    }
+});
+>>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7
