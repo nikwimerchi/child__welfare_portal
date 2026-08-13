@@ -111,6 +111,9 @@ const StatusBadge = ({ status }: { status?: string }) => {
     );
 };
 
+// 💡 FIX: Unified card class applying dark mode automatically
+const cardClass = "rounded-xl border border-stroke bg-white p-4 shadow-default dark:border-strokedark dark:bg-boxdark";
+
 const MeasurementsPage = () => {
     // State
     const [data, setData] = useState<JoinedMeasurement[]>([]);
@@ -126,14 +129,13 @@ const MeasurementsPage = () => {
     const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
     // =============================================
-    // FETCH DATA FROM SUPABASE - FIXED VERSION
+    // FETCH DATA FROM SUPABASE
     // =============================================
     const fetchTriage = useCallback(async (showToast: boolean = false) => {
         setLoading(true);
         setRefreshing(true);
 
         try {
-            // ✅ FIX: Use proper join without "!inner" which can cause issues
             const { data: rawData, error } = await supabase
                 .from('measurements')
                 .select(`
@@ -157,7 +159,7 @@ const MeasurementsPage = () => {
                 throw error;
             }
 
-            console.log('Raw data from Supabase:', rawData); // Debug log
+            console.log('Raw data from Supabase:', rawData);
 
             if (!rawData || rawData.length === 0) {
                 setData([]);
@@ -174,14 +176,12 @@ const MeasurementsPage = () => {
                 return;
             }
 
-            // Group by child_id to get latest measurement per child
             const grouped = rawData.reduce((acc: Record<string, any[]>, curr: any) => {
                 if (!acc[curr.child_id]) acc[curr.child_id] = [];
                 acc[curr.child_id].push(curr);
                 return acc;
             }, {});
 
-            // Process each child's measurements
             const processed = Object.values(grouped).map((history: any[]) => {
                 const sortedHistory = [...history].sort(
                     (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
@@ -196,7 +196,7 @@ const MeasurementsPage = () => {
                 } as JoinedMeasurement;
             });
 
-            console.log('Processed data:', processed); // Debug log
+            console.log('Processed data:', processed);
 
             setData(processed);
             setLastUpdated(new Date());
@@ -214,7 +214,6 @@ const MeasurementsPage = () => {
         }
     }, []);
 
-    // Initial fetch
     useEffect(() => {
         fetchTriage();
     }, [fetchTriage]);
@@ -290,7 +289,6 @@ const MeasurementsPage = () => {
 
     const hasMeasurements = data.length > 0;
 
-    // Format last updated time
     const getLastUpdatedText = () => {
         if (!lastUpdated) return '';
         const diff = Math.floor((new Date().getTime() - lastUpdated.getTime()) / 1000);
@@ -323,7 +321,6 @@ const MeasurementsPage = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {/* Refresh Button */}
                     <button
                         onClick={handleRefresh}
                         disabled={loading || refreshing}
@@ -337,7 +334,7 @@ const MeasurementsPage = () => {
 
             {/* Stats Cards */}
             <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-4 lg:grid-cols-5">
-                <div className="card p-3 sm:p-4">
+                <div className={cardClass}>
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 sm:h-10 sm:w-10">
                             <BsHeartPulse size={14} className="sm:size-[20]" />
@@ -348,7 +345,7 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="card border-l-4 border-l-green-500 p-3 sm:p-4">
+                <div className={`${cardClass} border-l-4 border-l-green-500`}>
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400 sm:h-10 sm:w-10">
                             <BsCheckCircle size={14} className="sm:size-[20]" />
@@ -359,7 +356,7 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="card border-l-4 border-l-orange-500 p-3 sm:p-4">
+                <div className={`${cardClass} border-l-4 border-l-orange-500`}>
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 sm:h-10 sm:w-10">
                             <BsClock size={14} className="sm:size-[20]" />
@@ -370,7 +367,7 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="card border-l-4 border-l-red-500 p-3 sm:p-4">
+                <div className={`${cardClass} border-l-4 border-l-red-500`}>
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400 sm:h-10 sm:w-10">
                             <BsExclamationCircle size={14} className="sm:size-[20]" />
@@ -381,7 +378,7 @@ const MeasurementsPage = () => {
                         </div>
                     </div>
                 </div>
-                <div className="card border-l-4 border-l-gray-400 p-3 sm:p-4">
+                <div className={`${cardClass} border-l-4 border-l-gray-400`}>
                     <div className="flex items-center gap-2 sm:gap-3">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400 sm:h-10 sm:w-10">
                             <BsInfoCircle size={14} className="sm:size-[20]" />
@@ -396,7 +393,7 @@ const MeasurementsPage = () => {
 
             {/* No Measurements Warning */}
             {!hasMeasurements && !loading && (
-                <div className="card mb-4 border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
+                <div className={`${cardClass} mb-4 border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300`}>
                     <div className="flex items-start gap-3">
                         <BsExclamationTriangle className="mt-0.5 shrink-0 text-yellow-600" size={20} />
                         <div>
@@ -412,10 +409,10 @@ const MeasurementsPage = () => {
             )}
 
             {/* Search and Filter */}
-            <div className="card mb-4 p-3 sm:p-4">
+            <div className={cardClass + " mb-4"}>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="relative w-full sm:max-w-sm">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 sm:left-4">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 sm:left-4">
                             <BsSearch size={14} className="sm:size-[18]" />
                         </span>
                         <input
@@ -428,14 +425,14 @@ const MeasurementsPage = () => {
                         {searchTerm && (
                             <button
                                 onClick={() => setSearchTerm('')}
-                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-danger transition-colors sm:right-4"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-danger transition-colors dark:text-gray-500 sm:right-4"
                             >
                                 <BsX size={14} className="sm:size-[18]" />
                             </button>
                         )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="hidden text-[10px] font-bold uppercase text-gray-500 sm:flex sm:items-center sm:gap-1">
+                        <span className="hidden text-[10px] font-bold uppercase text-gray-500 dark:text-gray-400 sm:flex sm:items-center sm:gap-1">
                             <BsFilter /> Status:
                         </span>
                         {(['ALL', 'SAM', 'MAM', 'NORMAL'] as TriageFilter[]).map((s) => (
@@ -443,8 +440,8 @@ const MeasurementsPage = () => {
                                 key={s}
                                 onClick={() => setFilterStatus(s)}
                                 className={`rounded-full border px-3 py-1 text-[10px] font-bold transition-all sm:px-4 sm:text-xs ${filterStatus === s
-                                        ? 'border-primary bg-primary text-white'
-                                        : 'border-stroke bg-white text-gray-500 hover:border-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-400'
+                                    ? 'border-primary bg-primary text-white'
+                                    : 'border-stroke bg-white text-gray-500 hover:border-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-400'
                                     }`}
                             >
                                 {s === 'ALL' ? 'All' : s}
@@ -453,7 +450,7 @@ const MeasurementsPage = () => {
                         {filterStatus !== 'ALL' && (
                             <button
                                 onClick={() => setFilterStatus('ALL')}
-                                className="text-xs text-gray-400 hover:text-primary transition-colors"
+                                className="text-xs text-gray-400 hover:text-primary transition-colors dark:text-gray-500"
                             >
                                 <BsX size={14} />
                             </button>
@@ -464,7 +461,7 @@ const MeasurementsPage = () => {
 
             {/* Growth Chart - When viewing history */}
             {viewingChildHistory && viewingChildHistory.length > 0 && (
-                <div className="card mb-4 p-4 shadow-lg sm:p-6 animate-fade-in">
+                <div className={`${cardClass} mb-4 p-4 shadow-lg sm:p-6 animate-fade-in`}>
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 className="text-base font-bold text-black dark:text-white sm:text-xl">
@@ -486,8 +483,8 @@ const MeasurementsPage = () => {
                                         key={m}
                                         onClick={() => setChartMode(m)}
                                         className={`rounded-md px-2 py-0.5 text-[8px] font-black uppercase transition-all sm:px-3 sm:py-1 sm:text-[10px] ${chartMode === m
-                                                ? 'bg-white text-primary shadow dark:bg-boxdark'
-                                                : 'text-gray-500 dark:text-gray-400'
+                                            ? 'bg-white text-primary shadow dark:bg-boxdark'
+                                            : 'text-gray-500 dark:text-gray-400'
                                             }`}
                                     >
                                         {m === 'weight' ? 'WAZ' : 'HAZ'}
@@ -496,7 +493,7 @@ const MeasurementsPage = () => {
                             </div>
                             <button
                                 onClick={() => setViewingChildHistory(null)}
-                                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-danger transition-colors sm:p-2"
+                                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-danger transition-colors dark:hover:bg-meta-4 sm:p-2"
                             >
                                 <BsX size={20} className="sm:size-[28]" />
                             </button>
@@ -525,7 +522,7 @@ const MeasurementsPage = () => {
             )}
 
             {/* Desktop Table */}
-            <div className="card hidden sm:block overflow-x-auto">
+            <div className={`${cardClass} hidden sm:block overflow-x-auto p-0`}>
                 <table className="w-full table-auto">
                     <thead>
                         <tr className="bg-gray-50 text-left dark:bg-meta-4">
@@ -583,7 +580,7 @@ const MeasurementsPage = () => {
                                             <span>{Math.abs(item.trend?.deltaZ || 0).toFixed(2)}</span>
                                         </div>
                                     </td>
-                                    <td className="py-3 px-4 text-center text-xs text-gray-500">
+                                    <td className="py-3 px-4 text-center text-xs text-gray-500 dark:text-gray-400">
                                         {item.recorded_at ? formatDate(item.recorded_at) : 'N/A'}
                                     </td>
                                     <td className="py-3 px-4 text-right">
@@ -600,7 +597,7 @@ const MeasurementsPage = () => {
                                             </button>
                                             <button
                                                 onClick={() => handleViewHistory(item.fullHistory)}
-                                                className="rounded-md border border-stroke px-3 py-1.5 text-xs font-bold text-gray-500 hover:bg-gray-50 hover:text-primary transition-all dark:border-strokedark dark:text-gray-400"
+                                                className="rounded-md border border-stroke px-3 py-1.5 text-xs font-bold text-gray-500 hover:bg-gray-50 hover:text-primary transition-all dark:border-strokedark dark:text-gray-400 dark:hover:bg-gray-800"
                                             >
                                                 <BsEye size={14} />
                                             </button>
@@ -639,7 +636,7 @@ const MeasurementsPage = () => {
             <div className="space-y-3 sm:hidden">
                 {loading ? (
                     Array.from({ length: 3 }).map((_, i) => (
-                        <div key={i} className="card p-4 animate-pulse">
+                        <div key={i} className={cardClass + " animate-pulse"}>
                             <div className="flex items-center gap-3">
                                 <div className="h-12 w-12 rounded-full bg-gray-200 dark:bg-white/10"></div>
                                 <div className="flex-1">
@@ -650,15 +647,15 @@ const MeasurementsPage = () => {
                         </div>
                     ))
                 ) : filteredData.length === 0 ? (
-                    <div className="card p-8 text-center">
-                        <BsInfoCircle className="mx-auto text-3xl text-gray-300" />
-                        <p className="mt-2 font-medium text-gray-500">No measurements found</p>
+                    <div className={cardClass + " p-8 text-center"}>
+                        <BsInfoCircle className="mx-auto text-3xl text-gray-300 dark:text-gray-600" />
+                        <p className="mt-2 font-medium text-gray-500 dark:text-gray-400">No measurements found</p>
                     </div>
                 ) : (
                     filteredData.map((item) => {
                         const isExpanded = expandedRows.has(item.id);
                         return (
-                            <div key={item.id} className="card p-4">
+                            <div key={item.id} className={cardClass}>
                                 <div className="flex items-start gap-3">
                                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
                                         <BsPersonCircle size={28} />
@@ -672,7 +669,7 @@ const MeasurementsPage = () => {
                                                 {item.children?.first_name} {item.children?.last_name}
                                             </p>
                                         </button>
-                                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-gray-500">
+                                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                                             <span className="text-[10px] uppercase">{item.children?.sector || 'N/A'}</span>
                                             <span>•</span>
                                             <StatusBadge status={item.status} />
@@ -680,7 +677,7 @@ const MeasurementsPage = () => {
                                     </div>
                                     <button
                                         onClick={() => toggleRow(item.id)}
-                                        className="mt-1 rounded-lg p-1 text-gray-400 hover:bg-gray-100"
+                                        className="mt-1 rounded-lg p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-meta-4"
                                     >
                                         {isExpanded ? <BsChevronUp size={18} /> : <BsChevronDown size={18} />}
                                     </button>
@@ -704,7 +701,7 @@ const MeasurementsPage = () => {
                                         </button>
                                         <button
                                             onClick={() => handleViewHistory(item.fullHistory)}
-                                            className="rounded-md border border-stroke px-3 py-1 text-xs font-bold text-gray-500 hover:bg-gray-50"
+                                            className="rounded-md border border-stroke px-3 py-1 text-xs font-bold text-gray-500 hover:bg-gray-50 dark:border-strokedark dark:text-gray-400 dark:hover:bg-gray-800"
                                         >
                                             <BsEye size={14} />
                                         </button>
@@ -719,10 +716,10 @@ const MeasurementsPage = () => {
                                         <p className="text-sm text-gray-600 dark:text-gray-300">
                                             <span className="font-medium">Age:</span> {item.children?.age_months || 0} months
                                         </p>
-                                        <p className="text-xs text-gray-400">
+                                        <p className="text-xs text-gray-400 dark:text-gray-500">
                                             Last recorded: {item.recorded_at ? formatDate(item.recorded_at) : 'N/A'}
                                         </p>
-                                        <p className="text-xs text-gray-400">
+                                        <p className="text-xs text-gray-400 dark:text-gray-500">
                                             WHZ Score: {item.whz_score || 'N/A'}
                                         </p>
                                     </div>

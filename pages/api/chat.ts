@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
 
 type ChatMessage = {
@@ -7,72 +7,151 @@ type ChatMessage = {
 };
 
 const getEnv = () => {
-    const googleApiKey = process.env.GEMINI_API_KEY;
+    const openAIApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
     const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 
-    if (!googleApiKey || !supabaseUrl || !supabaseAnonKey) {
-        throw new Error('Missing GEMINI_API_KEY, SUPABASE_URL, or SUPABASE_ANON_KEY.');
+    if (!openAIApiKey) {
+        throw new Error('Missing OPENAI_API_KEY. Please add it to your environment variables.');
     }
 
-    return { googleApiKey, supabaseUrl, supabaseAnonKey };
+    if (!supabaseUrl || !supabaseAnonKey) {
+        throw new Error('Missing SUPABASE_URL or SUPABASE_ANON_KEY.');
+    }
+
+    return { openAIApiKey, supabaseUrl, supabaseAnonKey };
 };
 
-export default async function handler(req: any, res: any) {
+export default async function handler(req: Request) {
+    // Only allow POST requests
     if (req.method !== 'POST') {
-        return res.status(405).json({ error: 'Method Not Allowed' });
+        return new Response(JSON.stringify({ error: 'Method Not Allowed' }), {
+            status: 405,
+            headers: { 'Content-Type': 'application/json' },
+        });
     }
 
     try {
-        const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+        const body = await req.json();
         const messages = Array.isArray(body?.messages) ? body.messages as ChatMessage[] : [];
         const childId = body?.childId;
 
         if (messages.length === 0) {
-            return res.status(400).json({ error: 'At least one chat message is required.' });
+            return new Response(JSON.stringify({ error: 'At least one chat message is required.' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' },
+            });
         }
 
-        const { googleApiKey, supabaseUrl, supabaseAnonKey } = getEnv();
-        const genAI = new GoogleGenerativeAI(googleApiKey);
-        const supabase = createClient(supabaseUrl, supabaseAnonKey);
+        const { openAIApiKey, supabaseUrl, supabaseAnonKey } = getEnv();
 
-        const { data: latestMetrics } = childId
-            ? await supabase
-                .from('measurements')
-                .select('weight, height, recorded_at')
-                .eq('child_id', childId)
-                .order('recorded_at', { ascending: false })
-                .limit(1)
-                .maybeSingle()
-            : { data: null };
-
-        const metricsContext = latestMetrics
-            ? `Current Child Stats: ${latestMetrics.weight}kg, ${latestMetrics.height}cm (Recorded: ${latestMetrics.recorded_at}).`
-            : 'No measurement data found for this child yet.';
-
-        const model = genAI.getGenerativeModel({
-            model: 'gemini-1.5-flash',
-            systemInstruction: `You are the CFW Portal Health Assistant.
-MANDATE: Provide nutritional and growth guidance based ONLY on the provided context.
-CONTEXT: ${metricsContext}
-DISCLAIMER: Clinicians are the primary advisors. Always suggest consulting them for medical changes.
-STYLE: Clear, supportive, and formatted with Markdown.`,
+        // Initialize OpenAI client
+        const openai = new OpenAI({
+            apiKey: openAIApiKey,
         });
 
-        const chatHistory = messages
-            .slice(0, -1)
-            .map((message) => ({
-                role: message.role === 'user' ? 'user' : 'model',
-                parts: [{ text: message.content }],
-            }));
+        // Initialize Supabase client
+        const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-        const lastMessage = messages[messages.length - 1]?.content;
-        const chat = model.startChat({ history: chatHistory });
-        const result = await chat.sendMessage(lastMessage || '');
+        // Fetch child metrics if childId is provided
+        let metricsContext = 'No measurement data found for this child yet.';
 
-        return res.status(200).json({ content: result.response.text() });
+        if (childId) {
+            try {
+                const { data: latestMetrics, error } = await supabase
+                    .from('measurements')
+                    .select('weight, height, recorded_at, child_id')
+                    .eq('child_id', childId)
+                    .order('recorded_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+
+                if (!error && latestMetrics) {
+                    metricsContext = `Current Child Stats: ${latestMetrics.weight}kg, ${latestMetrics.height}cm (Recorded: ${new Date(latestMetrics.recorded_at).toLocaleDateString()}).`;
+
+                    // Get recent measurements for better context
+                    const { data: recentMeasurements } = await supabase
+                        .from('measurements')
+                        .select('weight, height, recorded_at')
+                        .eq('child_id', childId)
+                        .order('recorded_at', { ascending: false })
+                        .limit(5);
+
+                    if (recentMeasurements && recentMeasurements.length > 1) {
+                        const trends = recentMeasurements.map(m =>
+                            `${m.weight}kg on ${new Date(m.recorded_at).toLocaleDateString()}`
+                        ).join(', ');
+                        metricsContext += ` Recent measurements: ${trends}.`;
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching child metrics:', error);
+            }
+        }
+
+        // Build system message
+        const systemMessage = `You are the CFW Portal Health Assistant - a compassionate AI dedicated to child health and nutrition.
+
+CONTEXT INFORMATION:
+${metricsContext}
+
+YOUR ROLE:
+- Provide evidence-based nutritional and growth guidance
+- Be supportive and encouraging to parents
+- Use clear, simple language
+- Format responses with Markdown for readability
+
+IMPORTANT RULES:
+1. Only answer questions related to child health, nutrition, and growth
+2. If a question is outside this scope, politely redirect with: "I specialize in child health and nutrition. For other questions, please consult with your healthcare provider."
+3. ALWAYS include this disclaimer when giving health advice: "⚠️ Please note: This information is for educational purposes only. Always consult with your healthcare provider before making any medical decisions."
+4. If you don't know the answer, say so honestly: "I don't have enough information to answer that accurately. Please consult with your healthcare provider."
+5. Be empathetic and supportive - parenting is challenging!
+6. Use emojis sparingly for warmth and friendliness 😊
+
+STYLE:
+- Warm and supportive tone
+- Clear, actionable advice
+- Markdown formatting for readability
+- Concise but comprehensive responses
+
+Remember: You are a supportive assistant, not a medical professional. Always defer to healthcare providers for medical decisions.`;
+
+        // Format messages for OpenAI
+        const formattedMessages = [
+            { role: 'system', content: systemMessage },
+            ...messages.map((msg) => ({
+                role: msg.role === 'user' ? 'user' : 'assistant',
+                content: msg.content,
+            })),
+        ];
+
+        // Get response from OpenAI
+        const completion = await openai.chat.completions.create({
+            model: 'gpt-4o-mini', // or 'gpt-4', 'gpt-3.5-turbo'
+            messages: formattedMessages as any,
+            temperature: 0.7,
+            max_tokens: 1000,
+            top_p: 0.95,
+            frequency_penalty: 0.3,
+            presence_penalty: 0.3,
+        });
+
+        const responseContent = completion.choices[0]?.message?.content || '';
+
+        return new Response(JSON.stringify({ content: responseContent }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+        });
+
     } catch (error) {
-        console.error('Gemini/Supabase Error:', error);
-        return res.status(500).json({ error: 'Service temporarily unavailable.' });
+        console.error('OpenAI/Supabase Error:', error);
+
+        return new Response(JSON.stringify({
+            error: 'Service temporarily unavailable. Please try again later.'
+        }), {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+        });
     }
 }
