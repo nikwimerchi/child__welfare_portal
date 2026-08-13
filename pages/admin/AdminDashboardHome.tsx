@@ -1,13 +1,14 @@
-/* src/pages/admin/AdminDashboardHome.tsx */
 import { useEffect, useState, useCallback } from 'react';
 import {
   BsPeople, BsPersonCheck, BsHeartPulse, BsShieldLock,
   BsArrowUp, BsArrowDown, BsClock, BsCalendar3,
-  BsArrowRight, BsPlus, BsEye, BsArrowRepeat
+  BsArrowRight, BsPlus, BsEye, BsArrowRepeat,
+  BsPersonAdd, BsPersonPlus, BsGraphUp
 } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import RegistrationChart from '../../src/components/RegistrationChart';
 import { toast } from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 
 interface ChartData {
   month: string;
@@ -35,7 +36,19 @@ interface DashboardStats {
   growthRate: number;
 }
 
+interface StatCard {
+  label: string;
+  value: number | string;
+  icon: React.ReactNode;
+  color: string;
+  bg: string;
+  border: string;
+  path: string;
+  description?: string;
+}
+
 const AdminDashboardHome = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
     advisors: 0,
@@ -238,70 +251,6 @@ const AdminDashboardHome = () => {
     };
   }, [fetchDashboardData]);
 
-  const statCards = [
-    {
-      label: 'Advisors',
-      value: stats.advisors,
-      icon: <BsPersonCheck className="text-blue-600 dark:text-blue-400" size={24} />,
-      color: 'text-blue-600 dark:text-blue-400',
-      bg: 'bg-blue-100 dark:bg-blue-900/20',
-    },
-    {
-      label: 'Families',
-      value: stats.families,
-      icon: <BsPeople className="text-green-600 dark:text-green-400" size={24} />,
-      color: 'text-green-600 dark:text-green-400',
-      bg: 'bg-green-100 dark:bg-green-900/20',
-    },
-    {
-      label: 'Children',
-      value: stats.children,
-      icon: <BsHeartPulse className="text-red-600 dark:text-red-400" size={24} />,
-      color: 'text-red-600 dark:text-red-400',
-      bg: 'bg-red-100 dark:bg-red-900/20',
-    },
-    {
-      label: 'Alerts',
-      value: stats.alerts,
-      icon: <BsShieldLock className="text-yellow-600 dark:text-yellow-400" size={24} />,
-      color: 'text-yellow-600 dark:text-yellow-400',
-      bg: 'bg-yellow-100 dark:bg-yellow-900/20',
-    },
-  ];
-
-  const additionalStats = [
-    {
-      label: 'Total Users',
-      value: stats.totalUsers,
-      icon: <BsPeople className="text-purple-600 dark:text-purple-400" size={24} />,
-      color: 'text-purple-600 dark:text-purple-400',
-      bg: 'bg-purple-100 dark:bg-purple-900/20',
-    },
-    {
-      label: 'New This Month',
-      value: stats.newThisMonth,
-      icon: <BsCalendar3 className="text-indigo-600 dark:text-indigo-400" size={24} />,
-      color: 'text-indigo-600 dark:text-indigo-400',
-      bg: 'bg-indigo-100 dark:bg-indigo-900/20',
-    },
-    {
-      label: 'Growth Rate',
-      value: `${stats.growthRate}%`,
-      icon: stats.growthRate >= 0 ?
-        <BsArrowUp className="text-green-600 dark:text-green-400" size={24} /> :
-        <BsArrowDown className="text-red-600 dark:text-red-400" size={24} />,
-      color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
-      bg: stats.growthRate >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20',
-    },
-    {
-      label: 'Last Updated',
-      value: lastUpdated.toLocaleTimeString(),
-      icon: <BsClock className="text-gray-600 dark:text-gray-400" size={24} />,
-      color: 'text-gray-600 dark:text-gray-400',
-      bg: 'bg-gray-100 dark:bg-gray-900/20',
-    },
-  ];
-
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -314,9 +263,108 @@ const AdminDashboardHome = () => {
     return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
+  // Stat cards with navigation paths
+  const mainStatCards: StatCard[] = [
+    {
+      label: 'Advisors',
+      value: stats.advisors,
+      icon: <BsPersonCheck size={24} />,
+      color: 'text-blue-600 dark:text-blue-400',
+      bg: 'bg-blue-100 dark:bg-blue-900/20',
+      border: 'border-blue-200 dark:border-blue-800/30',
+      path: '/admin/advisors',
+      description: 'View all advisors'
+    },
+    {
+      label: 'Families',
+      value: stats.families,
+      icon: <BsPeople size={24} />,
+      color: 'text-green-600 dark:text-green-400',
+      bg: 'bg-green-100 dark:bg-green-900/20',
+      border: 'border-green-200 dark:border-green-800/30',
+      path: '/admin/parents',
+      description: 'View all families'
+    },
+    {
+      label: 'Children',
+      value: stats.children,
+      icon: <BsHeartPulse size={24} />,
+      color: 'text-red-600 dark:text-red-400',
+      bg: 'bg-red-100 dark:bg-red-900/20',
+      border: 'border-red-200 dark:border-red-800/30',
+      path: '/admin/children',
+      description: 'View all children'
+    },
+    {
+      label: 'Alerts',
+      value: stats.alerts,
+      icon: <BsShieldLock size={24} />,
+      color: 'text-yellow-600 dark:text-yellow-400',
+      bg: 'bg-yellow-100 dark:bg-yellow-900/20',
+      border: 'border-yellow-200 dark:border-yellow-800/30',
+      path: '/admin/alerts',
+      description: 'View all alerts'
+    },
+  ];
+
+  const additionalStatCards: StatCard[] = [
+    {
+      label: 'Total Users',
+      value: stats.totalUsers,
+      icon: <BsPeople size={24} />,
+      color: 'text-purple-600 dark:text-purple-400',
+      bg: 'bg-purple-100 dark:bg-purple-900/20',
+      border: 'border-purple-200 dark:border-purple-800/30',
+      path: '/admin/users',
+      description: 'View all users'
+    },
+    {
+      label: 'New This Month',
+      value: stats.newThisMonth,
+      icon: <BsCalendar3 size={24} />,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      bg: 'bg-indigo-100 dark:bg-indigo-900/20',
+      border: 'border-indigo-200 dark:border-indigo-800/30',
+      path: '/admin/reports',
+      description: 'View monthly reports'
+    },
+    {
+      label: 'Growth Rate',
+      value: `${stats.growthRate}%`,
+      icon: stats.growthRate >= 0 ?
+        <BsArrowUp size={24} /> :
+        <BsArrowDown size={24} />,
+      color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
+      bg: stats.growthRate >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20',
+      border: stats.growthRate >= 0 ? 'border-green-200 dark:border-green-800/30' : 'border-red-200 dark:border-red-800/30',
+      path: '/admin/reports',
+      description: 'View growth analytics'
+    },
+    {
+      label: 'Last Updated',
+      value: lastUpdated.toLocaleTimeString(),
+      icon: <BsClock size={24} />,
+      color: 'text-gray-600 dark:text-gray-400',
+      bg: 'bg-gray-100 dark:bg-gray-700/30',
+      border: 'border-gray-200 dark:border-gray-700/30',
+      path: '#',
+      description: 'Data last refreshed'
+    },
+  ];
+
+  // Quick stats for the top row
+  const quickStats = [
+    { label: 'Advisors', value: stats.advisors, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-900/20', path: '/admin/advisors' },
+    { label: 'Parents', value: stats.families, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-900/20', path: '/admin/parents' },
+    { label: 'Children', value: stats.children, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-900/20', path: '/admin/children' },
+    { label: 'Alerts', value: stats.alerts, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-900/20', path: '/admin/alerts' },
+    { label: 'Total Users', value: stats.totalUsers, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', path: '/admin/users' },
+    { label: 'Growth', value: `${stats.growthRate}%`, color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400', bg: stats.growthRate >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20', path: '/admin/reports' },
+  ];
+
   return (
     <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
-      {/* Header with Actions */}
+      {/* Header */}
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-black dark:text-white md:text-3xl">
@@ -326,25 +374,33 @@ const AdminDashboardHome = () => {
             Welcome back! Here's what's happening with your child welfare programs.
           </p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
+          {/* Refresh Button */}
           <button
-            onClick={() => fetchDashboardData()}
+            onClick={() => {
+              fetchDashboardData();
+              toast.success('Dashboard refreshed');
+            }}
             disabled={loading}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
+
+          {/* Add Child Button */}
           <button
-            onClick={() => {/* Navigate to add child */ }}
-            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white hover:bg-primary/90 transition-colors"
+            onClick={() => navigate('/admin/children/add')}
+            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90"
           >
             <BsPlus size={20} />
             Add Child
           </button>
+
+          {/* View Reports Button */}
           <button
-            onClick={() => {/* Navigate to reports */ }}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+            onClick={() => navigate('/admin/reports')}
+            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsEye size={18} />
             View Reports
@@ -352,49 +408,81 @@ const AdminDashboardHome = () => {
         </div>
       </div>
 
-      {/* Main Stats Cards */}
+      {/* Quick Stats Row - Dark Mode Support */}
+      <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {quickStats.map((stat, index) => (
+          <div
+            key={index}
+            onClick={() => stat.path && navigate(stat.path)}
+            className={`rounded-xl border border-stroke ${stat.bg} p-3 text-center shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark cursor-pointer hover:scale-105`}
+          >
+            <p className="text-[10px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              {stat.label}
+            </p>
+            <p className={`text-xl font-bold ${stat.color}`}>
+              {loading ? '...' : stat.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Main Stats Cards - Dark Mode Support */}
       <div className="grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
-        {statCards.map((card, i) => (
-          <div key={i} className="card">
-            <div className={`flex h-11 w-11 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+        {mainStatCards.map((card, i) => (
+          <div
+            key={i}
+            onClick={() => navigate(card.path)}
+            className={`rounded-xl border ${card.border} bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:scale-105 cursor-pointer dark:bg-boxdark`}
+          >
+            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
               {card.icon}
             </div>
-            <div className="mt-3 md:mt-4">
+            <div className="mt-3">
               <h4 className="text-2xl font-bold text-black dark:text-white">
                 {loading ? '...' : card.value}
               </h4>
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400">
                 {card.label}
               </span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">
+                {card.description}
+              </span>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Additional Stats Cards */}
+      {/* Additional Stats Cards - Dark Mode Support */}
       <div className="mt-4 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
-        {additionalStats.map((card, i) => (
-          <div key={`extra-${i}`} className="card">
-            <div className={`flex h-11 w-11 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+        {additionalStatCards.map((card, i) => (
+          <div
+            key={`extra-${i}`}
+            onClick={() => card.path !== '#' && navigate(card.path)}
+            className={`rounded-xl border ${card.border} bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md ${card.path !== '#' ? 'hover:scale-105 cursor-pointer' : ''} dark:bg-boxdark`}
+          >
+            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
               {card.icon}
             </div>
-            <div className="mt-3 md:mt-4">
+            <div className="mt-3">
               <h4 className="text-2xl font-bold text-black dark:text-white">
                 {loading ? '...' : card.value}
               </h4>
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400">
                 {card.label}
               </span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">
+                {card.description}
+              </span>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Chart and Recent Parents */}
+      {/* Chart and Recent Parents - Dark Mode Support */}
       <div className="mt-6 grid grid-cols-12 gap-6">
         {/* Chart Section */}
         <div className="col-span-12 xl:col-span-8">
-          <div className="card">
+          <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-bold text-black dark:text-white">
@@ -422,14 +510,14 @@ const AdminDashboardHome = () => {
 
         {/* Recent Parents Section */}
         <div className="col-span-12 xl:col-span-4">
-          <div className="card">
+          <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-black dark:text-white">
                 Recent Families
               </h3>
               <button
-                onClick={() => {/* Navigate to parent list */ }}
-                className="flex items-center gap-1 text-sm text-primary hover:text-primary/80 transition-colors"
+                onClick={() => navigate('/admin/parents')}
+                className="flex items-center gap-1 text-sm text-primary transition-colors hover:text-primary/80"
               >
                 View All
                 <BsArrowRight size={14} />
@@ -439,14 +527,14 @@ const AdminDashboardHome = () => {
             <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
               {loading ? (
                 <div className="flex justify-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                  <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary"></div>
                 </div>
               ) : recentEntries.length > 0 ? (
                 recentEntries.map((family) => (
                   <div
                     key={family.id}
-                    className="flex items-center justify-between border-b border-stroke pb-3 dark:border-strokedark last:border-0 hover:bg-gray-50 dark:hover:bg-gray-800/50 p-2 rounded-lg transition-all cursor-pointer"
-                    onClick={() => {/* Navigate to family detail */ }}
+                    onClick={() => navigate(`/admin/parents/${family.id}`)}
+                    className="flex items-center justify-between border-b border-stroke pb-3 last:border-0 hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50 p-2 rounded-lg transition-all cursor-pointer"
                   >
                     <div className="flex-1 pr-2 min-w-0">
                       <h5 className="truncate text-sm font-medium text-black dark:text-white">
@@ -464,7 +552,7 @@ const AdminDashboardHome = () => {
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="text-[10px] text-gray-400 dark:text-gray-500 block">
+                      <span className="block text-[10px] text-gray-400 dark:text-gray-500">
                         {formatDate(family.created_at)}
                       </span>
                       <span className="text-[10px] text-gray-400 dark:text-gray-500">
@@ -475,7 +563,7 @@ const AdminDashboardHome = () => {
                 ))
               ) : (
                 <div className="flex flex-col items-center justify-center py-8 text-center">
-                  <BsPeople className="text-4xl text-gray-300 dark:text-gray-600 mb-2" />
+                  <BsPeople className="mb-2 text-4xl text-gray-300 dark:text-gray-600" />
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     No recent family registrations
                   </p>
@@ -484,6 +572,16 @@ const AdminDashboardHome = () => {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Footer */}
+      <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-stroke pt-4 dark:border-strokedark sm:flex-row">
+        <p className="text-xs text-gray-400 dark:text-gray-500">
+          © 2026 CWPortal • All rights reserved
+        </p>
+        <p className="text-xs text-gray-400 dark:text-gray-500">
+          Last updated: {lastUpdated.toLocaleString()}
+        </p>
       </div>
     </div>
   );

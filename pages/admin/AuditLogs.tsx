@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { BsShieldShaded, BsClockHistory, BsArrowRepeat, BsDownload } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
@@ -10,7 +10,7 @@ interface AuditLog {
   action: string;
   entity_type: string;
   entity_id?: string;
-  details?: any;
+  details?: Record<string, unknown>; // Better than 'any'
 }
 
 const AuditLogs = () => {
@@ -18,7 +18,8 @@ const AuditLogs = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const fetchLogs = async (showToast = false) => {
+  // 🚀 FIX: Wrap in useCallback to prevent infinite re-renders in useEffect
+  const fetchLogs = useCallback(async (showToast = false) => {
     try {
       if (showToast) {
         setRefreshing(true);
@@ -45,7 +46,7 @@ const AuditLogs = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchLogs();
@@ -66,7 +67,7 @@ const AuditLogs = () => {
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [fetchLogs]);
 
   const handleRefresh = () => {
     fetchLogs(true);
@@ -118,10 +119,11 @@ const AuditLogs = () => {
 
   return (
     <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
+
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-black dark:text-white md:text-3xl flex items-center gap-2">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-black dark:text-white md:text-3xl">
             <BsShieldShaded className="text-primary" />
             Audit Logs
           </h1>
@@ -137,7 +139,7 @@ const AuditLogs = () => {
           <button
             onClick={handleRefresh}
             disabled={loading || refreshing}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsArrowRepeat className={`${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
@@ -146,7 +148,7 @@ const AuditLogs = () => {
           <button
             onClick={handleExport}
             disabled={logs.length === 0}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsDownload size={18} />
             Export Logs
@@ -157,6 +159,7 @@ const AuditLogs = () => {
       {/* Logs Table */}
       <div className="rounded-sm border border-stroke bg-white px-5 pt-6 pb-2.5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5 xl:pb-1">
         <div className="flex flex-col">
+
           {/* Table Header */}
           <div className="grid grid-cols-4 rounded-sm bg-gray-2 dark:bg-meta-4">
             <div className="p-2.5 xl:p-5">
@@ -176,24 +179,24 @@ const AuditLogs = () => {
           {/* Table Body */}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
+              <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary" />
               <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading audit logs...</p>
             </div>
           ) : logs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12">
-              <BsShieldShaded className="text-4xl text-gray-300 dark:text-gray-600 mb-2" />
+              <BsShieldShaded className="mb-2 text-4xl text-gray-300 dark:text-gray-600" />
               <p className="text-sm text-gray-500 dark:text-gray-400">No audit logs available</p>
             </div>
           ) : (
             logs.map((log) => (
               <div
-                className="grid grid-cols-4 border-b border-stroke dark:border-strokedark hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                className="grid grid-cols-4 border-b border-stroke transition-colors hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50"
                 key={log.id}
               >
                 <div className="flex items-center gap-2 p-2.5 xl:p-5">
-                  <BsClockHistory className="text-bodydark2 flex-shrink-0" />
+                  <BsClockHistory className="flex-shrink-0 text-bodydark2" />
                   <div>
-                    <p className="text-xs text-black dark:text-white font-medium">
+                    <p className="text-xs font-medium text-black dark:text-white">
                       {new Date(log.created_at).toLocaleDateString()}
                     </p>
                     <p className="text-[10px] text-gray-500 dark:text-gray-400">
@@ -201,18 +204,21 @@ const AuditLogs = () => {
                     </p>
                   </div>
                 </div>
+
                 <div className="flex items-center justify-center p-2.5 xl:p-5">
-                  <p className="text-sm text-black dark:text-white font-medium truncate max-w-[120px]">
+                  <p className="max-w-[120px] truncate text-sm font-medium text-black dark:text-white">
                     {log.performed_by || 'System'}
                   </p>
                 </div>
+
                 <div className="flex items-center justify-center p-2.5 xl:p-5">
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${getActionColor(log.action)}`}>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${getActionColor(log.action)}`}>
                     {log.action}
                   </span>
                 </div>
+
                 <div className="flex items-center justify-center p-2.5 xl:p-5">
-                  <p className="text-black dark:text-white text-sm truncate max-w-[120px]">
+                  <p className="max-w-[120px] truncate text-sm text-black dark:text-white">
                     {log.entity_type || 'N/A'}
                   </p>
                 </div>

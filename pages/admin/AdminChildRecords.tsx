@@ -85,7 +85,6 @@ const AdminChildRecords = () => {
     try {
       setLoading(true);
 
-      // ✅ FIX: Use ilike for case-insensitive and ensure proper joins
       const { data, error } = await supabase
         .from('children')
         .select(`
@@ -210,28 +209,28 @@ const AdminChildRecords = () => {
 
   const getStatusColor = (status: string) => {
     const statusMap: Record<string, string> = {
-      'SAM': 'border-danger/20 bg-danger/10 text-danger',
-      'Red': 'border-danger/20 bg-danger/10 text-danger',
-      'MAM': 'border-warning/20 bg-warning/10 text-warning',
-      'Yellow': 'border-warning/20 bg-warning/10 text-warning',
-      'NORMAL': 'border-success/20 bg-success/10 text-success',
-      'Green': 'border-success/20 bg-success/10 text-success',
-      'No Data': 'border-gray-200 bg-gray-100 text-gray-500',
+      'SAM': 'border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-400/20 dark:text-red-400',
+      'Red': 'border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-400/20 dark:text-red-400',
+      'MAM': 'border-yellow-500/30 bg-yellow-500/10 text-yellow-600 dark:border-yellow-400/30 dark:bg-yellow-400/20 dark:text-yellow-400',
+      'Yellow': 'border-yellow-500/30 bg-yellow-500/10 text-yellow-600 dark:border-yellow-400/30 dark:bg-yellow-400/20 dark:text-yellow-400',
+      'NORMAL': 'border-green-500/30 bg-green-500/10 text-green-600 dark:border-green-400/30 dark:bg-green-400/20 dark:text-green-400',
+      'Green': 'border-green-500/30 bg-green-500/10 text-green-600 dark:border-green-400/30 dark:bg-green-400/20 dark:text-green-400',
+      'No Data': 'border-gray-200 bg-gray-100 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400',
     };
-    return statusMap[status] || 'border-gray-200 bg-gray-100 text-gray-500';
+    return statusMap[status] || 'border-gray-200 bg-gray-100 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400';
   };
 
   const getStatusIcon = (status: string) => {
     const iconMap: Record<string, JSX.Element> = {
-      'SAM': <BsExclamationCircle className="text-danger" />,
-      'Red': <BsExclamationCircle className="text-danger" />,
-      'MAM': <BsClock className="text-warning" />,
-      'Yellow': <BsClock className="text-warning" />,
-      'NORMAL': <BsCheckCircle className="text-success" />,
-      'Green': <BsCheckCircle className="text-success" />,
-      'No Data': <BsInfoCircle className="text-gray-400" />,
+      'SAM': <BsExclamationCircle className="text-red-600 dark:text-red-400" />,
+      'Red': <BsExclamationCircle className="text-red-600 dark:text-red-400" />,
+      'MAM': <BsClock className="text-yellow-600 dark:text-yellow-400" />,
+      'Yellow': <BsClock className="text-yellow-600 dark:text-yellow-400" />,
+      'NORMAL': <BsCheckCircle className="text-green-600 dark:text-green-400" />,
+      'Green': <BsCheckCircle className="text-green-600 dark:text-green-400" />,
+      'No Data': <BsInfoCircle className="text-gray-400 dark:text-gray-500" />,
     };
-    return iconMap[status] || <BsInfoCircle className="text-gray-400" />;
+    return iconMap[status] || <BsInfoCircle className="text-gray-400 dark:text-gray-500" />;
   };
 
   const toggleRow = (id: string) => {
@@ -249,7 +248,6 @@ const AdminChildRecords = () => {
   const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete child "${name}"?`)) {
       try {
-        // Delete measurements first
         await supabase.from('measurements').delete().eq('child_id', id);
 
         const { error } = await supabase.from('children').delete().eq('id', id);
@@ -461,11 +459,9 @@ const AdminChildRecords = () => {
     return date.toLocaleDateString();
   };
 
-  // Fetch on mount
   useEffect(() => {
     fetchAllChildren();
 
-    // Real-time subscription for changes
     const channel = supabase
       .channel('children_changes')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'children' }, () => {
@@ -507,7 +503,7 @@ const AdminChildRecords = () => {
       {/* Header */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Children Register</h2>
+          <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Children</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Monitoring child nutrition and welfare
           </p>
@@ -525,19 +521,19 @@ const AdminChildRecords = () => {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
             <BsPersonPlus size={16} className="sm:size-[20]" />
-            <span className="hidden sm:inline">Register Child</span>
+            <span className="hidden sm:inline">Add New</span>
             <span className="sm:hidden">Add</span>
           </button>
         </div>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards - Dark Mode Support */}
       <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {statCards.map((stat, index) => {
           const colors = getColorClasses(stat.color);
           const Icon = stat.icon;
           return (
-            <div key={index} className="card p-2 sm:p-4">
+            <div key={index} className="rounded-xl border border-stroke bg-white p-2 shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark sm:p-4">
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${colors.bg} ${colors.text} ${colors.darkBg} ${colors.darkText} sm:h-10 sm:w-10`}>
                   <Icon size={14} className="sm:size-[20]" />
@@ -552,17 +548,17 @@ const AdminChildRecords = () => {
         })}
       </div>
 
-      {/* Search and Filters */}
+      {/* Search and Filters - Dark Mode Support */}
       <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 sm:left-4">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 sm:left-4">
               <BsSearch size={14} className="sm:size-[18]" />
             </span>
             <input
               type="text"
               placeholder="Search by name, village, parent..."
-              className="w-full rounded-lg border border-stroke bg-gray py-2 pl-9 pr-3 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:py-2.5 sm:pl-11 sm:pr-4"
+              className="w-full rounded-lg border border-stroke bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:py-2.5 sm:pl-11 sm:pr-4"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -608,7 +604,7 @@ const AdminChildRecords = () => {
             <div>
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Gender</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.gender}
                 onChange={(e) => setFilters(prev => ({ ...prev, gender: e.target.value }))}
               >
@@ -621,7 +617,7 @@ const AdminChildRecords = () => {
             <div>
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">District</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.district}
                 onChange={(e) => setFilters(prev => ({ ...prev, district: e.target.value }))}
               >
@@ -632,7 +628,7 @@ const AdminChildRecords = () => {
             <div>
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Sector</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.sector}
                 onChange={(e) => setFilters(prev => ({ ...prev, sector: e.target.value }))}
               >
@@ -645,7 +641,7 @@ const AdminChildRecords = () => {
               <input
                 type="text"
                 placeholder="Search..."
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.village}
                 onChange={(e) => setFilters(prev => ({ ...prev, village: e.target.value }))}
               />
@@ -653,7 +649,7 @@ const AdminChildRecords = () => {
             <div>
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Status</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.status}
                 onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
               >
@@ -666,7 +662,7 @@ const AdminChildRecords = () => {
             <div>
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Age Group</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.ageGroup}
                 onChange={(e) => setFilters(prev => ({ ...prev, ageGroup: e.target.value }))}
               >
@@ -680,7 +676,7 @@ const AdminChildRecords = () => {
             <div className="col-span-2">
               <label className="mb-1 block text-[10px] font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Date Range</label>
               <select
-                className="w-full rounded-lg border border-stroke bg-gray px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-meta-4 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-2 py-1.5 text-xs outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-3 sm:py-2 sm:text-sm"
                 value={filters.dateRange}
                 onChange={(e) => setFilters(prev => ({ ...prev, dateRange: e.target.value as FilterOptions['dateRange'] }))}
               >
@@ -700,40 +696,27 @@ const AdminChildRecords = () => {
         {loading && <span>Loading...</span>}
       </div>
 
-      {/* Debug Info - Only show when no children */}
-      {!loading && children.length === 0 && (
-        <div className="mb-4 rounded-lg border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-800 dark:border-yellow-700 dark:bg-yellow-900/20 dark:text-yellow-300">
-          <h4 className="font-bold">⚠️ No Children Found</h4>
-          <p className="mt-1">The system couldn't find any children. Please check:</p>
-          <ul className="mt-1 list-inside list-disc space-y-1">
-            <li>Ensure you have added children to the database</li>
-            <li>Click <strong>"Register Child"</strong> to add a new child</li>
-            <li>Check that parents exist in the system</li>
-          </ul>
-        </div>
-      )}
-
-      {/* Table - Desktop */}
+      {/* Table - Desktop with Dark Mode Support */}
       <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full table-auto">
             <thead>
-              <tr className="bg-[#F7F9FC] text-left dark:bg-meta-4">
+              <tr className="bg-gray-50 dark:bg-boxdark-2">
                 <th className="py-3 px-4">
                   <input
                     type="checkbox"
                     checked={selectedChildren.length === filteredChildren.length && filteredChildren.length > 0}
                     onChange={handleSelectAll}
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
                   />
                 </th>
-                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Child</th>
-                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Family & Location</th>
-                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Status</th>
-                <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-[#1C2434] dark:text-white">Actions</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Child</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Family & Location</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Status</th>
+                <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stroke dark:divide-strokedark">
+            <tbody className="divide-y divide-gray-200 dark:divide-strokedark">
               {loading ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center">
@@ -763,18 +746,18 @@ const AdminChildRecords = () => {
                   const latestMeasurementDate = getLatestMeasurementDate(child.measurements);
 
                   return (
-                    <tr key={child.id} className="hover:bg-[#F9FAFB] dark:hover:bg-white/5 transition-colors group">
+                    <tr key={child.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors group">
                       <td className="py-3 px-4">
                         <input
                           type="checkbox"
                           checked={selectedChildren.includes(child.id)}
                           onChange={() => handleSelect(child.id)}
-                          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
                         />
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-boxdark-2 dark:text-gray-500">
                             <BsPersonCircle size={22} />
                           </div>
                           <div className="min-w-0">
@@ -789,7 +772,7 @@ const AdminChildRecords = () => {
                                 <BsEye size={14} />
                               </button>
                             </div>
-                            <div className="flex flex-wrap items-center gap-1 text-xs text-gray-500">
+                            <div className="flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                               <span className="flex items-center gap-0.5">
                                 {getGenderIcon(child.sex)}
                                 {child.sex || 'N/A'}
@@ -807,14 +790,14 @@ const AdminChildRecords = () => {
                           <p className="truncate text-sm font-medium text-black dark:text-white">
                             {child.profiles?.full_name || 'Unknown Parent'}
                           </p>
-                          <p className="truncate text-xs text-gray-400">
+                          <p className="truncate text-xs text-gray-400 dark:text-gray-500">
                             {child.village || child.sector || 'N/A'}
                           </p>
-                          <p className="truncate text-xs text-gray-400">
+                          <p className="truncate text-xs text-gray-400 dark:text-gray-500">
                             {child.district || ''} {child.sector ? `• ${child.sector}` : ''}
                           </p>
                           {child.profiles?.phone_number && (
-                            <p className="flex items-center gap-1 truncate text-xs text-gray-400">
+                            <p className="flex items-center gap-1 truncate text-xs text-gray-400 dark:text-gray-500">
                               <BsPhone size={10} className="shrink-0" />
                               <span className="truncate">{child.profiles.phone_number}</span>
                             </p>
@@ -828,7 +811,7 @@ const AdminChildRecords = () => {
                             {status}
                           </span>
                           {latestMeasurementDate && (
-                            <p className="text-[10px] text-gray-400">{formatDate(latestMeasurementDate)}</p>
+                            <p className="text-[10px] text-gray-400 dark:text-gray-500">{formatDate(latestMeasurementDate)}</p>
                           )}
                         </div>
                       </td>
@@ -836,21 +819,20 @@ const AdminChildRecords = () => {
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => handleEdit(child)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all sm:p-2"
+                            className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
                             title="Edit child"
                           >
                             <BsPencilSquare size={16} className="sm:size-[18]" />
                           </button>
                           <button
                             onClick={() => handleDelete(child.id, `${child.first_name} ${child.last_name || ''}`)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all sm:p-2"
+                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2"
                             title="Delete child"
                           >
                             <BsTrash size={16} className="sm:size-[18]" />
                           </button>
                           <button
                             onClick={() => {
-                              // Navigate to measurements for this child
                               window.location.href = `/admin/measurements?child=${child.id}`;
                             }}
                             className="flex items-center gap-1 text-sm font-bold text-primary hover:underline"
@@ -868,11 +850,11 @@ const AdminChildRecords = () => {
         </div>
       </div>
 
-      {/* Mobile Card View */}
+      {/* Mobile Card View - Dark Mode Support */}
       <div className="space-y-3 sm:hidden">
         {loading && children.length === 0 ? (
           Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="card p-4 animate-pulse">
+            <div key={i} className="rounded-xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark animate-pulse">
               <div className="flex items-center gap-3">
                 <div className="h-12 w-12 rounded-full bg-gray-200 dark:bg-white/10"></div>
                 <div className="flex-1">
@@ -883,9 +865,9 @@ const AdminChildRecords = () => {
             </div>
           ))
         ) : filteredChildren.length === 0 ? (
-          <div className="card p-8 text-center">
-            <BsInfoCircle className="mx-auto text-3xl text-gray-300" />
-            <p className="mt-2 font-medium text-gray-500">No children found</p>
+          <div className="rounded-xl border border-stroke bg-white p-8 text-center dark:border-strokedark dark:bg-boxdark">
+            <BsInfoCircle className="mx-auto text-3xl text-gray-300 dark:text-gray-600" />
+            <p className="mt-2 font-medium text-gray-500 dark:text-gray-400">No children found</p>
           </div>
         ) : (
           filteredChildren.map((child) => {
@@ -893,16 +875,16 @@ const AdminChildRecords = () => {
             const isExpanded = expandedRows.has(child.id);
 
             return (
-              <div key={child.id} className="card overflow-hidden p-4">
+              <div key={child.id} className="rounded-xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark overflow-hidden">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-meta-4">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 dark:bg-boxdark-2 dark:text-gray-500">
                     <BsPersonCircle size={28} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-black dark:text-white">
                       {child.first_name} {child.middle_name || ''} {child.last_name || ''}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1 mt-0.5 text-xs text-gray-500">
+                    <div className="flex flex-wrap items-center gap-1 mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                       <span className="flex items-center gap-0.5">
                         {getGenderIcon(child.sex)}
                         {child.sex || 'N/A'}
@@ -917,7 +899,7 @@ const AdminChildRecords = () => {
                   </div>
                   <button
                     onClick={() => toggleRow(child.id)}
-                    className="mt-1 rounded-lg p-1 text-gray-400 hover:bg-gray-100"
+                    className="mt-1 rounded-lg p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-boxdark-2"
                   >
                     {isExpanded ? <BsChevronUp size={18} /> : <BsChevronDown size={18} />}
                   </button>
@@ -929,7 +911,7 @@ const AdminChildRecords = () => {
                 </div>
 
                 {isExpanded && (
-                  <div className="mt-3 border-t border-stroke pt-3 dark:border-strokedark space-y-2">
+                  <div className="mt-3 border-t border-gray-200 pt-3 dark:border-strokedark space-y-2">
                     <p className="text-sm text-gray-600 dark:text-gray-300">
                       <span className="font-medium">DOB:</span> {child.dob ? new Date(child.dob).toLocaleDateString() : 'N/A'}
                     </p>
@@ -950,7 +932,7 @@ const AdminChildRecords = () => {
                       </button>
                       <button
                         onClick={() => handleEdit(child)}
-                        className="flex-1 rounded-lg border border-stroke py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
+                        className="flex-1 rounded-lg border border-stroke py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300 dark:hover:bg-boxdark-2"
                       >
                         Edit
                       </button>
@@ -969,11 +951,11 @@ const AdminChildRecords = () => {
         )}
       </div>
 
-      {/* Child Details Modal */}
+      {/* Child Details Modal - Dark Mode Support */}
       {showChildDetails && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-stroke bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
                   <BsPersonCircle size={20} />
