@@ -11,14 +11,16 @@ import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
-import AuditLogs from './pages/admin/AuditLogs'; // ✅ Add this import
+import AuditLogs from './pages/admin/AuditLogs';
 
 // Advisor Pages
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
 
 // Parent Pages
 import ParentDashboardHome from './pages/parent/ParentDashboardHome';
-import WellnessAI from './pages/parent/WellnessAI';
+import ParentMeasurementsPage from './pages/parent/MeasurementsPage';
+import ParentGrowthPage from './pages/parent/GrowthPage';
+import WellnessAI from './pages/parent/WellnessAIPage';
 import Profile from './pages/Profile';
 
 // Auth Pages
@@ -132,7 +134,7 @@ function AppContent() {
           <Route path="parents" element={<AdminParentList />} />
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="audit-logs" element={<AuditLogs />} /> {/* ✅ Add this route */}
+          <Route path="audit-logs" element={<AuditLogs />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
@@ -152,7 +154,7 @@ function AppContent() {
           <Route path="profile" element={<Profile />} />
         </Route>
 
-        {/* Parent Routes */}
+        {/* Parent Routes - Cleaned up paths to remove leading slash */}
         <Route
           path="/parent"
           element={
@@ -163,6 +165,8 @@ function AppContent() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<ParentDashboardHome />} />
+          <Route path="measurements" element={<ParentMeasurementsPage />} />
+          <Route path="growth" element={<ParentGrowthPage />} />
           <Route path="wellness-ai" element={<WellnessAI />} />
           <Route path="profile" element={<Profile />} />
         </Route>
