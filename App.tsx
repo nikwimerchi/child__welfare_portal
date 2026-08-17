@@ -9,6 +9,7 @@ import { Toaster } from 'react-hot-toast';
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
+import AdminParentEdit from './pages/admin/AdminParentEdit';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
 import AuditLogs from './pages/admin/AuditLogs';
@@ -132,6 +133,7 @@ function AppContent() {
           <Route path="dashboard" element={<AdminDashboardHome />} />
           <Route path="advisors" element={<AdminAdvisorList />} />
           <Route path="parents" element={<AdminParentList />} />
+          <Route path="parents/edit/:id" element={<AdminParentEdit />} />
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
           <Route path="audit-logs" element={<AuditLogs />} />
@@ -154,7 +156,7 @@ function AppContent() {
           <Route path="profile" element={<Profile />} />
         </Route>
 
-        {/* Parent Routes - Cleaned up paths to remove leading slash */}
+        {/* Parent Routes */}
         <Route
           path="/parent"
           element={

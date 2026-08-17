@@ -6,7 +6,7 @@ import {
   BsFilter, BsDownload, BsEye, BsX, BsCheckCircle,
   BsExclamationTriangle, BsInfoCircle, BsArrowRepeat,
   BsCalendar3, BsGeoAlt, BsEnvelope, BsTelephone,
-  BsPersonCircle
+  BsPersonCircle, BsChevronDown, BsChevronUp, BsBuildings, BsXLg
 } from 'react-icons/bs';
 import { toast } from 'react-hot-toast';
 import AddAdvisorModal from '../../src/components/Modals/AddAdvisorModal';
@@ -42,6 +42,7 @@ const AdminAdvisorList = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedAdvisor, setSelectedAdvisor] = useState<ExtendedAdvisor | null>(null);
+  const [showAdvisorDetails, setShowAdvisorDetails] = useState<ExtendedAdvisor | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<FilterOptions>({
@@ -52,6 +53,7 @@ const AdminAdvisorList = () => {
   });
   const [selectedAdvisors, setSelectedAdvisors] = useState<string[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState<AdvisorStats>({
     total: 0,
     active: 0,
@@ -218,10 +220,26 @@ const AdminAdvisorList = () => {
     setFilteredAdvisors(result);
   }, [advisors, searchTerm, filters]);
 
+  // Toggle expand for mobile
+  const toggleRow = (id: string) => {
+    setExpandedRows(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) {
+        newSet.delete(id);
+      } else {
+        newSet.add(id);
+      }
+      return newSet;
+    });
+  };
+
   // Handle delete
   const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete advisor "${name}"?`)) {
       try {
+        setIsDeleting(true);
+        const toastId = toast.loading(`Deleting advisor "${name}"...`);
+
         const { error } = await supabase
           .from('profiles')
           .delete()
@@ -230,10 +248,18 @@ const AdminAdvisorList = () => {
         if (error) throw error;
 
         setAdvisors(prev => prev.filter(adv => adv.id !== id));
-        toast.success(`Advisor "${name}" deleted successfully`);
+        setFilteredAdvisors(prev => prev.filter(adv => adv.id !== id));
+
+        toast.success(`Advisor "${name}" deleted successfully`, { id: toastId });
+
+        setTimeout(() => {
+          fetchAdvisors();
+        }, 500);
       } catch (error: any) {
         console.error('Delete error:', error);
         toast.error('Error deleting advisor: ' + error.message);
+      } finally {
+        setIsDeleting(false);
       }
     }
   };
@@ -248,6 +274,8 @@ const AdminAdvisorList = () => {
     if (window.confirm(`Are you sure you want to delete ${selectedAdvisors.length} advisor(s)?`)) {
       setIsDeleting(true);
       try {
+        const toastId = toast.loading(`Deleting ${selectedAdvisors.length} advisor(s)...`);
+
         const { error } = await supabase
           .from('profiles')
           .delete()
@@ -256,8 +284,14 @@ const AdminAdvisorList = () => {
         if (error) throw error;
 
         setAdvisors(prev => prev.filter(adv => !selectedAdvisors.includes(adv.id)));
+        setFilteredAdvisors(prev => prev.filter(adv => !selectedAdvisors.includes(adv.id)));
         setSelectedAdvisors([]);
-        toast.success(`${selectedAdvisors.length} advisor(s) deleted successfully`);
+
+        toast.success(`${selectedAdvisors.length} advisor(s) deleted successfully`, { id: toastId });
+
+        setTimeout(() => {
+          fetchAdvisors();
+        }, 500);
       } catch (error: any) {
         console.error('Bulk delete error:', error);
         toast.error('Error deleting advisors: ' + error.message);
@@ -268,10 +302,18 @@ const AdminAdvisorList = () => {
   };
 
   // Handle edit
-
   const handleEdit = (advisor: ExtendedAdvisor) => {
+    if (!advisor || !advisor.id) {
+      toast.error('Invalid advisor data');
+      return;
+    }
     setSelectedAdvisor(advisor);
     setIsEditModalOpen(true);
+  };
+
+  // Handle view details
+  const handleViewDetails = (advisor: ExtendedAdvisor) => {
+    setShowAdvisorDetails(advisor);
   };
 
   // Handle select all
@@ -380,10 +422,11 @@ const AdminAdvisorList = () => {
       status: 'all',
     });
     setSelectedAdvisors([]);
+    setShowFilters(false);
   };
 
   // Helper to check if filters are active
-  const hasActiveFilters = filters.sector || filters.district || filters.status !== 'all' || filters.dateRange !== 'all';
+  const hasActiveFilters = filters.sector || filters.district || filters.status !== 'all' || filters.dateRange !== 'all' || searchTerm;
 
   // Stat cards
   const statCards = [
@@ -429,7 +472,7 @@ const AdminAdvisorList = () => {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
             <BsPersonPlus size={16} className="sm:size-[20]" />
-            <span className="hidden sm:inline">Add New</span>
+            <span className="hidden sm:inline">Add Advisor</span>
             <span className="sm:hidden">Add</span>
           </button>
         </div>
@@ -572,8 +615,124 @@ const AdminAdvisorList = () => {
         {loading && <span>Loading...</span>}
       </div>
 
-      {/* Table */}
-      <div className="rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark">
+      {/* Mobile Card View */}
+      <div className="space-y-2 sm:hidden">
+        {loading && advisors.length === 0 ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark animate-pulse">
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-white/10"></div>
+                <div className="flex-1">
+                  <div className="h-4 w-24 rounded bg-gray-200 dark:bg-white/10"></div>
+                  <div className="mt-1 h-3 w-16 rounded bg-gray-200 dark:bg-white/10"></div>
+                </div>
+              </div>
+            </div>
+          ))
+        ) : filteredAdvisors.length === 0 ? (
+          <div className="rounded-lg border border-stroke bg-white p-6 text-center dark:border-strokedark dark:bg-boxdark">
+            <BsInfoCircle className="mx-auto text-2xl text-gray-300 dark:text-gray-600" />
+            <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-400">No advisors found</p>
+          </div>
+        ) : (
+          filteredAdvisors.map((advisor) => {
+            const isExpanded = expandedRows.has(advisor.id);
+            return (
+              <div key={advisor.id} className="rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark overflow-hidden">
+                <div className="flex items-start gap-2">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
+                    <BsPersonCircle size={22} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h5 className="text-sm font-bold text-black dark:text-white truncate">{advisor.full_name}</h5>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <span className="rounded bg-gray-100 px-1 py-0.5 text-[8px] font-bold uppercase text-gray-400 dark:bg-white/5">ID</span>
+                      <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
+                        {advisor.national_id || 'Not Provided'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => toggleRow(advisor.id)}
+                    className="mt-0.5 rounded-lg p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-boxdark-2"
+                  >
+                    {isExpanded ? <BsChevronUp size={14} /> : <BsChevronDown size={14} />}
+                  </button>
+                </div>
+
+                <div className="mt-2 grid grid-cols-2 gap-1 text-xs">
+                  <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                    <BsGeoAlt className="text-primary shrink-0" size={11} />
+                    <span className="truncate">{advisor.sector || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                    <BsTelephone className="shrink-0 text-primary/70" size={11} />
+                    <span className="truncate">{advisor.phone || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-bold ${advisor.status !== 'inactive'
+                      ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
+                      : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+                      }`}>
+                      {advisor.status !== 'inactive' ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[8px] text-gray-400 dark:text-gray-500">
+                      {formatDate(advisor.created_at)}
+                    </span>
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="mt-2 border-t border-gray-200 pt-2 dark:border-strokedark space-y-1.5">
+                    {advisor.email && (
+                      <p className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                        <BsEnvelope size={11} className="text-gray-400" />
+                        <span className="truncate">{advisor.email}</span>
+                      </p>
+                    )}
+                    {advisor.district && (
+                      <p className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                        <BsBuildings size={11} className="text-gray-400" />
+                        {advisor.district} {advisor.village ? `• ${advisor.village}` : ''}
+                      </p>
+                    )}
+                    <p className="flex items-center gap-1.5 text-[10px] text-gray-400 dark:text-gray-500">
+                      <BsCalendar3 size={10} />
+                      Joined: {formatDate(advisor.created_at)}
+                    </p>
+                    <div className="flex gap-1.5 pt-1.5">
+                      <button
+                        onClick={() => handleViewDetails(advisor)}
+                        className="flex-1 rounded-lg bg-blue-500/10 py-1.5 text-xs font-medium text-blue-500 hover:bg-blue-500/20 transition-colors"
+                      >
+                        View
+                      </button>
+                      <button
+                        onClick={() => handleEdit(advisor)}
+                        className="flex-1 rounded-lg border border-stroke py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(advisor.id, advisor.full_name)}
+                        disabled={isDeleting}
+                        className="flex-1 rounded-lg bg-red-500/10 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full table-auto">
             <thead>
@@ -606,7 +765,7 @@ const AdminAdvisorList = () => {
                 </tr>
               ) : filteredAdvisors.length > 0 ? (
                 filteredAdvisors.map((adv) => (
-                  <tr key={adv.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors">
+                  <tr key={adv.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors group">
                     <td className="py-3 px-4">
                       <input
                         type="checkbox"
@@ -617,44 +776,57 @@ const AdminAdvisorList = () => {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
                           <BsPersonCircle size={22} />
                         </div>
-                        <div>
-                          <h5 className="font-medium text-black dark:text-white">{adv.full_name}</h5>
-                          {adv.phone && (
-                            <p className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                              <BsTelephone size={12} />
-                              {adv.phone}
-                            </p>
-                          )}
+                        <div className="min-w-0">
+                          <h5 className="truncate font-bold text-black dark:text-white group-hover:text-primary transition-colors">
+                            {adv.full_name}
+                          </h5>
+                          <div className="flex items-center gap-1">
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-gray-400 dark:bg-white/5 dark:text-gray-500">ID</span>
+                            <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
+                              {adv.national_id || 'Not Provided'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      {adv.email && (
-                        <p className="flex items-center gap-1 text-sm text-gray-700 dark:text-gray-300">
-                          <BsEnvelope size={14} className="text-gray-400" />
-                          <span className="truncate max-w-[150px]">{adv.email}</span>
-                        </p>
-                      )}
-                      {!adv.email && (
-                        <span className="text-sm text-gray-400 dark:text-gray-500">N/A</span>
-                      )}
+                      <div className="flex flex-col gap-0.5">
+                        {adv.phone && (
+                          <p className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                            <BsTelephone className="shrink-0 text-primary/70" size={14} />
+                            <span className="truncate">{adv.phone}</span>
+                          </p>
+                        )}
+                        {adv.email && (
+                          <p className="flex items-center gap-1.5 truncate text-xs text-gray-400 dark:text-gray-500">
+                            <BsEnvelope className="shrink-0" size={12} />
+                            <span className="truncate max-w-[120px]">{adv.email}</span>
+                          </p>
+                        )}
+                        {!adv.phone && !adv.email && (
+                          <span className="text-xs text-gray-400 dark:text-gray-500">No contact</span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4">
-                      <div className="text-sm">
-                        <p className="text-black dark:text-white">{adv.sector || 'N/A'}</p>
-                        <p className="flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
-                          <BsGeoAlt size={12} className="text-gray-400" />
-                          {adv.district || ''} {adv.village ? `• ${adv.village}` : ''}
+                      <div className="flex flex-col gap-0.5">
+                        <p className="flex items-center gap-1.5 text-sm font-medium text-black dark:text-white">
+                          <BsGeoAlt className="text-primary shrink-0" size={14} />
+                          <span className="truncate">{adv.sector || 'N/A'}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                          <BsBuildings className="shrink-0" size={12} />
+                          <span className="truncate">{adv.district || 'N/A'} {adv.village ? `• ${adv.village}` : ''}</span>
                         </p>
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${adv.status !== 'inactive'
-                        ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
-                        : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+                      <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${adv.status !== 'inactive'
+                        ? 'border-green-200 bg-green-100 text-green-600 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400'
+                        : 'border-red-200 bg-red-100 text-red-600 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-400'
                         }`}>
                         {adv.status !== 'inactive' ? 'Active' : 'Inactive'}
                       </span>
@@ -676,6 +848,13 @@ const AdminAdvisorList = () => {
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
+                          onClick={() => handleViewDetails(adv)}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all dark:hover:bg-blue-500/20 sm:p-2"
+                          title="View details"
+                        >
+                          <BsEye size={16} className="sm:size-[18]" />
+                        </button>
+                        <button
                           onClick={() => handleEdit(adv)}
                           className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
                           title="Edit advisor"
@@ -684,7 +863,8 @@ const AdminAdvisorList = () => {
                         </button>
                         <button
                           onClick={() => handleDelete(adv.id, adv.full_name)}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2"
+                          disabled={isDeleting}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2 disabled:opacity-50"
                           title="Delete advisor"
                         >
                           <BsTrash size={16} className="sm:size-[18]" />
@@ -719,6 +899,74 @@ const AdminAdvisorList = () => {
           </table>
         </div>
       </div>
+
+      {/* Advisor Details Modal */}
+      {showAdvisorDetails && (
+        <div className="fixed inset-0 z-999 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/20">
+                  <BsPersonCircle size={20} />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">Advisor Details</h3>
+                  <p className="truncate text-sm text-gray-500 dark:text-gray-400">{showAdvisorDetails.full_name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowAdvisorDetails(null)}
+                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:hover:bg-gray-800"
+              >
+                <BsX size={24} />
+              </button>
+            </div>
+            <div className="p-4 space-y-4 sm:p-6 sm:space-y-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Full Name</p>
+                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.full_name}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Email</p>
+                  <p className="font-medium text-black dark:text-white break-all">{showAdvisorDetails.email || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Phone</p>
+                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.phone || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Sector</p>
+                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.sector || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">District</p>
+                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.district || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Village</p>
+                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.village || 'N/A'}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Status</p>
+                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${showAdvisorDetails.status !== 'inactive'
+                    ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
+                    : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+                    }`}>
+                    {showAdvisorDetails.status !== 'inactive' ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Joined Date</p>
+                  <p className="font-medium text-black dark:text-white">
+                    {showAdvisorDetails.created_at ? new Date(showAdvisorDetails.created_at).toLocaleString() : 'N/A'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modals */}
       <AddAdvisorModal

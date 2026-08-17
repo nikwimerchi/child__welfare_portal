@@ -9,7 +9,7 @@ import {
 } from 'react-icons/bs';
 
 const AdvisorDashboardHome = () => {
-    // Mock data for the chart - eventually replaced by Supabase fetch
+   
     const chartData = [
         { month: 'Jan', advisors: 5, families: 20, children: 45 },
         { month: 'Feb', advisors: 8, families: 25, children: 52 },

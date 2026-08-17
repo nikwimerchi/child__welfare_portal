@@ -20,7 +20,7 @@ interface Child {
     dob: string;
 }
 
-// Keep this local, but allow age_months to be undefined
+
 interface Measurement {
     id: string;
     recorded_at: string;
@@ -58,7 +58,7 @@ const GrowthPage = () => {
                 .from('measurements')
                 .select('*')
                 .eq('child_id', childId)
-                .order('recorded_at', { ascending: true }); // Ascending for charts
+                .order('recorded_at', { ascending: true }); 
 
             setMeasurements(measureData || []);
         } catch (error) {

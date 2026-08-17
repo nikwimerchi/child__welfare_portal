@@ -14,12 +14,7 @@
     "@headlessui/react": "^1.7.17",
     "@heroicons/react": "^2.0.18",
     "@hookform/resolvers": "^3.3.2",
-<<<<<<< HEAD
     "@supabase/supabase-js": "^2.112.3",
-=======
-    "@reduxjs/toolkit": "^2.12.0",
-    "@supabase/supabase-js": "^2.38.0",
->>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7
     "chart.js": "^4.5.1",
     "date-fns": "^2.30.0",
     "framer-motion": "^10.16.4",
@@ -38,11 +33,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-<<<<<<< HEAD
-    "@types/node": "^20.11.0",
-=======
     "@types/node": "^26.2.0",
->>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7
     "@types/react": "^18.2.15",
     "@types/react-dom": "^18.2.7",
     "@vitejs/plugin-react": "^4.0.3",
