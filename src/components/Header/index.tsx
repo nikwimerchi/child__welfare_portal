@@ -4,6 +4,7 @@ import { BsList, BsPersonCircle, BsBoxArrowRight, BsChevronDown, BsPerson } from
 import { supabase } from '../../../utils/supabaseClient';
 import ThemeToggler from './ThemeToggler';
 import NotificationDropdown from '../Header/NotificationDropdown';
+import { useAuth } from '../../hooks/useAuth';
 
 export interface HeaderProps {
   sidebarExpanded: boolean;
@@ -16,6 +17,7 @@ const Header = ({
   setSidebarExpanded,
   setIsMobileMenuOpen,
 }: HeaderProps) => {
+  const { role, profile } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
 
@@ -65,33 +67,37 @@ const Header = ({
     }
   };
 
+  const profilePath = role ? `/${role}/profile` : '/profile';
+  const displayName = profile?.full_name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User';
+
   return (
-    <header className="sticky top-0 z-999 flex w-full bg-white drop-shadow-1 dark:bg-boxdark dark:drop-shadow-none">
-      <div className="flex flex-grow items-center justify-between px-4 py-4 shadow-2 md:px-6 2xl:px-11">
+    <header className="header-glass flex w-full">
+      <div className="flex min-w-0 flex-grow items-center justify-between px-3 py-3 sm:px-4 sm:py-4 md:px-6 2xl:px-11">
 
         <div className="flex items-center gap-2 sm:gap-4">
           <button
             onClick={handleToggleClick}
-            className="z-99999 lg:hidden block rounded-sm border border-stroke bg-white p-1.5 shadow-sm dark:border-strokedark dark:bg-meta-4"
+            className="z-99999 block rounded-lg border border-stroke bg-white p-2 shadow-sm transition-colors hover:border-primary hover:text-primary dark:border-strokedark dark:bg-meta-4 lg:hidden"
+            aria-label="Open navigation menu"
           >
             <BsList size={24} className="text-black dark:text-white" />
           </button>
 
-          <Link className="block flex-shrink-0 lg:hidden" to="/">
-            <span className="text-xl font-bold text-black dark:text-white tracking-tight">
+          <Link className="block min-w-0 flex-shrink-0 lg:hidden" to="/">
+            <span className="text-lg font-bold tracking-tight text-black dark:text-white sm:text-xl">
               CW<span className="text-primary">Portal</span>
             </span>
           </Link>
         </div>
 
-        <div className="hidden sm:block">
-          <h2 className="text-title-sm font-semibold text-black dark:text-white uppercase tracking-wider">
+        <div className="hidden min-w-0 sm:block">
+          <h2 className="truncate text-title-sm font-semibold uppercase tracking-wider text-black dark:text-white">
             {location.pathname.includes('admin') ? 'Admin Dashboard' : 'Dashboard'}
           </h2>
         </div>
 
-        <div className="flex items-center gap-3 2xsm:gap-7">
-          <ul className="flex items-center gap-2 2xsm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 2xsm:gap-7">
+          <ul className="flex items-center gap-1 sm:gap-2 2xsm:gap-4">
             <ThemeToggler />
             <NotificationDropdown />
           </ul>
@@ -100,16 +106,18 @@ const Header = ({
             <button
               ref={trigger}
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center gap-4"
+              className="flex items-center gap-2 rounded-lg p-1 transition-colors hover:bg-black/5 dark:hover:bg-white/5 sm:gap-3"
+              aria-expanded={dropdownOpen}
+              aria-label="Open account menu"
             >
               <span className="hidden text-right lg:block">
                 <span className="block text-sm font-medium text-black dark:text-white">
-                  {user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'User'}
+                  {displayName}
                 </span>
                 <span className="block text-xs capitalize">{user?.user_metadata?.role || 'Administrator'}</span>
               </span>
 
-              <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-meta-4 flex items-center justify-center overflow-hidden">
+              <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-gray-200 dark:bg-meta-4 sm:h-10 sm:w-10">
                 {user?.user_metadata?.avatar_url ? (
                   <img src={user.user_metadata.avatar_url} alt="User" />
                 ) : (
@@ -122,13 +130,13 @@ const Header = ({
 
             <div
               ref={dropdown}
-              className={`absolute right-0 mt-4 flex w-62.5 flex-col rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark ${dropdownOpen ? 'block' : 'hidden'
+              className={`absolute right-0 mt-3 flex w-[min(16rem,calc(100vw-1.5rem))] flex-col rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark ${dropdownOpen ? 'block' : 'hidden'
                 }`}
             >
               <ul className="flex flex-col gap-5 border-b border-stroke px-6 py-7.5 dark:border-strokedark">
                 <li>
                   <Link
-                    to="/admin/settings"
+                    to={profilePath}
                     onClick={() => setDropdownOpen(false)}
                     className="flex items-center gap-3.5 text-sm font-medium duration-300 ease-in-out hover:text-primary lg:text-base"
                   >

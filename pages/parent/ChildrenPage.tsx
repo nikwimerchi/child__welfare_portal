@@ -127,6 +127,15 @@ const ChildrenPage = () => {
 
     useEffect(() => {
         fetchChildren();
+        const channel = supabase
+            .channel('parent_children_changes')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'children' }, () => fetchChildren())
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'measurements' }, () => fetchChildren())
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
     }, [fetchChildren]);
 
     // --- Filter ---
@@ -154,7 +163,7 @@ const ChildrenPage = () => {
 
     // --- Render ---
     return (
-        <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10 flex flex-col gap-6">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 bg-[#111923] p-3 sm:p-4 md:p-6 2xl:p-10">
 
             {/* Header Section */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -172,7 +181,7 @@ const ChildrenPage = () => {
 
                 <button
                     onClick={() => toast.success('Feature coming soon!')}
-                    className="flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700 shadow-lg shadow-blue-600/30"
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition-all hover:-translate-y-0.5 hover:bg-blue-700 sm:w-auto"
                 >
                     <BsPersonPlus size={18} />
                     Add New Child
@@ -219,10 +228,10 @@ const ChildrenPage = () => {
                     {filteredChildren.map((child) => (
                         <div
                             key={child.id}
-                            className="group relative flex flex-col rounded-xl border border-[#2C3B52] bg-[#1A222C] p-5 transition-all duration-200 hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/5"
+                            className="group relative flex flex-col rounded-2xl border border-[#2C3B52] bg-[#1A222C] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10"
                         >
                             {/* Quick Action Buttons (Top Right) */}
-                            <div className="absolute right-4 top-4 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            <div className="absolute right-4 top-4 flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                                 <button
                                     onClick={() => navigate(`/parent/measurements?childId=${child.id}`)}
                                     className="rounded-md bg-[#2C3B52] p-1.5 text-[#8A99AF] transition-colors hover:bg-blue-600 hover:text-white"

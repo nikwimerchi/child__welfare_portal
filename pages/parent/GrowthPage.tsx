@@ -107,7 +107,7 @@ const GrowthPage = () => {
     }, [measurements, childId]);
 
     return (
-        <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10 flex flex-col gap-6">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 bg-[#111923] p-3 sm:p-4 md:p-6 2xl:p-10">
 
             {/* Header / Back Button */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -144,7 +144,7 @@ const GrowthPage = () => {
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
 
                     {/* 1. Trend Chart (Weight/Height over time) */}
-                    <div className="rounded-xl border border-[#2C3B52] bg-[#1A222C] p-6">
+                    <div className="rounded-2xl border border-[#2C3B52] bg-[#1A222C] p-5 shadow-lg shadow-black/10 sm:p-6">
                         <h3 className="mb-1 text-lg font-semibold text-white">Growth Trends</h3>
                         <p className="mb-6 text-xs text-[#8A99AF]">Weight & Height progression over time</p>
                         <div className="h-[250px]">
@@ -153,7 +153,7 @@ const GrowthPage = () => {
                     </div>
 
                     {/* 2. Z-Score Chart (WHO Standards) */}
-                    <div className="rounded-xl border border-[#2C3B52] bg-[#1A222C] p-6">
+                    <div className="rounded-2xl border border-[#2C3B52] bg-[#1A222C] p-5 shadow-lg shadow-black/10 sm:p-6">
                         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <h3 className="text-lg font-semibold text-white">WHO Z-Scores</h3>

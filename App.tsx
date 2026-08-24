@@ -12,7 +12,6 @@ import AdminParentList from './pages/admin/AdminParentList';
 import AdminParentEdit from './pages/admin/AdminParentEdit';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
-import AuditLogs from './pages/admin/AuditLogs';
 
 // Advisor Pages
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
@@ -136,7 +135,6 @@ function AppContent() {
           <Route path="parents/edit/:id" element={<AdminParentEdit />} />
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="audit-logs" element={<AuditLogs />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 

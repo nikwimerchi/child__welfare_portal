@@ -18,6 +18,7 @@ import {
 import { supabase } from '../../../utils/supabaseClient';
 import { RWANDA_LOCATIONS } from '../../data/rwandaLocations';
 import { toast } from 'react-hot-toast';
+import { sendEmailNotification } from '../../services/EmailNotificationService';
 
 export interface AddChildModalProps {
   isOpen: boolean;
@@ -304,7 +305,7 @@ const AddChildModal: React.FC<AddChildModalProps> = ({ isOpen, onClose, onSucces
         throw new Error('You must be logged in to register a child');
       }
 
-      const { error } = await supabase.from('children').insert([{
+      const { data: insertedChild, error } = await supabase.from('children').insert([{
         parent_id: formData.parent_id,
         first_name: formData.first_name.trim(),
         middle_name: formData.middle_name.trim() || null,
@@ -320,10 +321,13 @@ const AddChildModal: React.FC<AddChildModalProps> = ({ isOpen, onClose, onSucces
         phone_number: formData.phone_number.trim() || null,
         email: formData.email.trim() || null,
         registered_by: user.id
-      }]);
+      }]).select('id').single();
 
       if (error) throw error;
 
+      if (insertedChild?.id) {
+        void sendEmailNotification('child_created', insertedChild.id);
+      }
       toast.success('Child registered successfully!', { id: loadingToast });
       onSuccess();
       onClose();

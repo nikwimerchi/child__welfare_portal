@@ -2,6 +2,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { supabase } from '../../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
+import { sendEmailNotification } from '../../services/EmailNotificationService';
 import {
   BsXLg,
   BsExclamationTriangleFill,
@@ -453,6 +454,7 @@ const AddMeasurementModal: React.FC<AddMeasurementModalProps> = ({
 
       console.log('Measurement saved successfully:', insertData);
 
+      void sendEmailNotification('measurement_created', activeChild.id, triageResult.status);
       toast.success('Clinical record saved successfully!', { id: loadingToast });
 
       // Call onSuccess callback to refresh parent component

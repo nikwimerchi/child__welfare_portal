@@ -90,7 +90,7 @@ const MeasurementsPage = () => {
     };
 
     return (
-        <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10 flex flex-col gap-6">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 bg-[#111923] p-3 sm:p-4 md:p-6 2xl:p-10">
 
             {/* Header / Back Button */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -124,7 +124,7 @@ const MeasurementsPage = () => {
                     <p className="text-sm text-[#8A99AF]">Start tracking by recording a new measurement.</p>
                 </div>
             ) : (
-                <div className="rounded-xl border border-[#2C3B52] bg-[#1A222C] overflow-hidden">
+                <div className="overflow-hidden rounded-2xl border border-[#2C3B52] bg-[#1A222C] shadow-lg shadow-black/10">
                     {/* Desktop Table */}
                     <div className="hidden sm:block overflow-x-auto">
                         <table className="w-full table-auto">
@@ -158,7 +158,7 @@ const MeasurementsPage = () => {
                     {/* Mobile Cards */}
                     <div className="flex flex-col gap-3 p-4 sm:hidden">
                         {measurements.map((m) => (
-                            <div key={m.id} className="rounded-lg border border-[#2C3B52] bg-[#161F2A] p-4">
+                            <div key={m.id} className="rounded-xl border border-[#2C3B52] bg-[#161F2A] p-4 shadow-sm">
                                 <div className="mb-3 flex items-center justify-between border-b border-[#2C3B52] pb-2">
                                     <span className="text-xs font-bold text-[#8A99AF]">{formatDate(m.recorded_at)}</span>
                                     <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${getStatusColor(m.status)}`}>

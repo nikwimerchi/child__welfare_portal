@@ -12,6 +12,7 @@ import {
   Shield
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import Logo from '@/images/logo.png';
 
 // Role-based route mapping
 const ROLE_ROUTES: Record<string, string> = {
@@ -43,11 +44,27 @@ const SignIn: React.FC = () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
-          const { data: profile } = await supabase
+          let { data: profile } = await supabase
             .from('profiles')
             .select('role')
             .eq('id', session.user.id)
             .single();
+
+          if (!profile) {
+            const { data: createdProfile, error: createProfileError } = await supabase
+              .from('profiles')
+              .insert({
+                id: session.user.id,
+                email: session.user.email || '',
+                full_name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || 'Parent',
+                role: 'parent',
+                created_at: new Date().toISOString(),
+              })
+              .select('role, full_name')
+              .single();
+
+            if (!createProfileError) profile = createdProfile;
+          }
 
           if (profile?.role && ROLE_ROUTES[profile.role]) {
             navigate(ROLE_ROUTES[profile.role], { replace: true });
@@ -201,21 +218,26 @@ const SignIn: React.FC = () => {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0F172A] p-4 sm:p-8">
-      <div className="w-full max-w-[1050px] overflow-hidden rounded-[32px] bg-[#1C2434] shadow-[0_20px_50px_rgba(0,0,0,0.5)] ring-1 ring-white/5">
-        <div className="grid grid-cols-1 items-center gap-12 p-8 md:p-20 md:grid-cols-2">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0B1220] p-3 sm:p-6 lg:p-8">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(60,80,224,0.22),transparent_34%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.12),transparent_28%)]" />
+      <div className="relative w-full max-w-[1120px] overflow-hidden rounded-3xl border border-white/10 bg-[#172131]/95 shadow-[0_24px_80px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+        <div className="grid grid-cols-1 items-stretch lg:grid-cols-[0.85fr_1.15fr]">
 
           {/* Left Side - Branding */}
-          <div className="flex flex-col items-center md:items-start">
-            <h1 className="mb-6 text-center text-3xl font-bold leading-tight text-white md:mb-10 md:text-left md:text-4xl">
+          <div className="flex flex-col items-center justify-center border-b border-white/10 bg-white/[0.03] p-6 text-center sm:p-10 lg:items-start lg:border-b-0 lg:border-r lg:p-12 lg:text-left">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-blue-300">
+              <Shield size={13} /> Secure access
+            </div>
+            <h1 className="mb-4 text-3xl font-bold leading-tight text-white sm:text-4xl lg:mb-8 lg:text-5xl">
               Child Welfare <span className="text-[#3C50E0]">Portal</span>
             </h1>
-            <div className="hidden rounded-2xl bg-white p-6 shadow-lg md:inline-block">
-              <div className="w-full max-w-[280px] text-center text-2xl font-bold text-[#3C50E0]">
-                CW Portal
-              </div>
+            <p className="max-w-sm text-sm leading-6 text-slate-300 lg:text-base">
+              Securely access family records, growth updates, and support for every child in your care.
+            </p>
+            <div className="mt-8 hidden rounded-2xl bg-white p-5 shadow-lg shadow-blue-950/20 lg:inline-block">
+              <img src={Logo} alt="Child Welfare Portal logo" className="w-full max-w-[220px] object-contain" />
             </div>
-            <div className="mt-6 flex items-center gap-2 text-sm text-gray-400">
+            <div className="mt-6 flex items-center gap-2 text-sm text-slate-400">
               <Shield size={16} className="text-[#3C50E0]" />
               <span>Secure & Encrypted Access</span>
             </div>
@@ -228,12 +250,16 @@ const SignIn: React.FC = () => {
           </div>
 
           {/* Right Side - Sign In Form */}
-          <div className="mx-auto w-full max-w-[420px]">
-            <h2 className="mb-8 text-center text-4xl font-bold text-white">Sign In</h2>
+          <div className="mx-auto w-full max-w-[500px] p-6 sm:p-10 lg:p-12">
+            <div className="mb-7">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-blue-300">Welcome back</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-tight text-white sm:text-4xl">Sign In</h2>
+              <p className="mt-2 text-sm text-slate-400">Continue to your secure portal workspace.</p>
+            </div>
 
             {/* Lock warning */}
             {isLocked && (
-              <div className="mb-6 flex items-center gap-3 rounded-lg bg-red-500/10 p-4 text-red-400 border border-red-500/20">
+              <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-red-300">
                 <AlertCircle size={20} className="shrink-0" />
                 <span className="text-sm">
                   Account locked for {lockTimer}s. Too many failed attempts.
@@ -255,7 +281,7 @@ const SignIn: React.FC = () => {
                     placeholder="name@example.com"
                     className={`w-full rounded-xl border ${emailError ? 'border-red-500' : 'border-gray-700'} 
                       bg-transparent py-4 pl-6 pr-12 text-white outline-none 
-                      focus:border-[#3C50E0] focus:ring-1 focus:ring-[#3C50E0] transition 
+                      transition focus:border-[#3C50E0] focus:ring-2 focus:ring-[#3C50E0]/30 
                       placeholder:text-gray-600 disabled:opacity-50 disabled:cursor-not-allowed`}
                     required
                     disabled={loading || isSuccess || isLocked}
@@ -283,7 +309,7 @@ const SignIn: React.FC = () => {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
-                    className="w-full rounded-xl border border-gray-700 bg-transparent py-4 pl-6 pr-14 text-white outline-none focus:border-[#3C50E0] focus:ring-1 focus:ring-[#3C50E0] transition placeholder:text-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full rounded-xl border border-gray-700 bg-transparent py-4 pl-6 pr-14 text-white outline-none transition placeholder:text-gray-600 focus:border-[#3C50E0] focus:ring-2 focus:ring-[#3C50E0]/30 disabled:cursor-not-allowed disabled:opacity-50"
                     required
                     disabled={loading || isSuccess || isLocked}
                     aria-label="Password"

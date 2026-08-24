@@ -5,7 +5,6 @@ import {
   BsPeople,
   BsPersonBadge,
   BsJournalCheck,
-  BsShieldLock,
   BsActivity,
   BsChevronDown
 } from 'react-icons/bs';
@@ -34,7 +33,6 @@ const AdminSideBar = ({
         { label: 'Parents', path: '/admin/parents', icon: <BsPeople size={20} /> },
         { label: 'Children', path: '/admin/children', icon: <BsJournalCheck size={20} /> },
         { label: 'Measurements', path: '/admin/measurements', icon: <BsActivity size={20} /> },
-        { label: 'Audit Logs', path: '/admin/audit-logs', icon: <BsShieldLock size={20} /> },
       ]
     }
   ];

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { BsPersonCircle, BsShieldCheck, BsPencilSquare, BsCheckLg, BsXLg, BsGeoAlt, BsInfoCircle } from 'react-icons/bs';
 import { useAuth } from '../src/hooks/useAuth';
 import { supabase } from '../utils/supabaseClient';
+import { toast } from 'react-hot-toast';
 
 // Helper for role-based styling
 const roleColors: Record<string, string> = {
@@ -11,7 +12,7 @@ const roleColors: Record<string, string> = {
 };
 
 const Profile = () => {
-  const { user, role, loading: authLoading } = useAuth();
+  const { user, role, profile, loading: authLoading } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -22,16 +23,21 @@ const Profile = () => {
   });
 
   useEffect(() => {
-    if (user?.user_metadata) {
+    if (user?.user_metadata || profile) {
       setFormData({
-        fullName: user.user_metadata.full_name || '',
-        location: user.user_metadata.location || '',
-        bio: user.user_metadata.bio || ''
+        fullName: profile?.full_name || user?.user_metadata?.full_name || '',
+        location: profile?.sector || user?.user_metadata?.location || '',
+        bio: user?.user_metadata?.bio || ''
       });
     }
-  }, [user]);
+  }, [profile, user]);
 
   const handleUpdate = async () => {
+    if (!formData.fullName.trim()) {
+      toast.error('Full name is required');
+      return;
+    }
+
     try {
       setIsSaving(true);
       const { error } = await supabase.auth.updateUser({
@@ -44,9 +50,10 @@ const Profile = () => {
 
       if (error) throw error;
       setIsEditing(false);
-    } catch (error: any) {
-      console.error('Update failed:', error.message);
-      alert('Failed to update profile. Please try again.');
+      toast.success('Profile updated successfully');
+    } catch (error) {
+      console.error('Update failed:', error);
+      toast.error('Failed to update profile. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -59,24 +66,24 @@ const Profile = () => {
   );
 
   return (
-    <div className="mx-auto max-w-242.5">
-      <div className="overflow-hidden rounded-sm border border-stroke bg-white shadow-default dark:border-strokedark dark:bg-boxdark">
+    <div className="mx-auto max-w-242.5 p-3 sm:p-4 md:p-6 2xl:p-10">
+      <div className="overflow-hidden rounded-2xl border border-stroke bg-white shadow-sm dark:border-strokedark dark:bg-boxdark">
         {/* Banner Section */}
-        <div className="relative z-20 h-35 md:h-48 bg-gradient-to-r from-primary/20 to-secondary/20 dark:from-primary/10 dark:to-boxdark" />
+        <div className="relative z-20 h-32 bg-gradient-to-r from-primary/30 via-blue-100 to-emerald-50 dark:h-44 dark:from-primary/20 dark:via-boxdark-2 dark:to-boxdark" />
 
         <div className="px-4 pb-6 text-center lg:pb-8 xl:pb-11.5">
           {/* Avatar Container */}
-          <div className="relative z-30 mx-auto -mt-22 h-30 w-full max-w-30 rounded-full bg-white/20 p-1 backdrop-blur sm:h-44 sm:max-w-44 sm:p-3">
+          <div className="relative z-30 mx-auto -mt-16 h-28 w-28 rounded-full bg-white/40 p-1 backdrop-blur sm:-mt-20 sm:h-40 sm:w-40 sm:p-3">
             <div className="relative flex h-full w-full items-center justify-center rounded-full bg-gray-2 dark:bg-meta-4 shadow-solid-3">
-              <BsPersonCircle size={100} className="text-bodydark2" />
+              <BsPersonCircle size={72} className="text-bodydark2 sm:h-[100px] sm:w-[100px]" />
             </div>
           </div>
 
           <div className="mt-4">
             {!isEditing ? (
               <div className="flex flex-col items-center">
-                <div className="flex items-center gap-3">
-                  <h3 className="text-2xl font-bold text-black dark:text-white uppercase tracking-tight">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                  <h3 className="max-w-full break-words text-xl font-bold uppercase tracking-tight text-black dark:text-white sm:text-2xl">
                     {formData.fullName || 'System User'}
                   </h3>
                   {/* Dynamic Role Badge */}
@@ -85,8 +92,9 @@ const Profile = () => {
                   </span>
                   <button
                     onClick={() => setIsEditing(true)}
-                    className="text-primary hover:scale-110 transition-transform"
+                    className="rounded-lg p-2 text-primary transition-all hover:bg-primary/10 hover:scale-110"
                     title="Edit Profile"
+                    aria-label="Edit profile"
                   >
                     <BsPencilSquare size={20} />
                   </button>
@@ -98,7 +106,7 @@ const Profile = () => {
                 )}
               </div>
             ) : (
-              <div className="mx-auto max-w-125 space-y-4 text-left p-6 bg-gray-2 dark:bg-meta-4 rounded-md border border-stroke dark:border-strokedark">
+              <div className="mx-auto max-w-125 space-y-4 rounded-2xl border border-stroke bg-gray-2 p-4 text-left dark:border-strokedark dark:bg-meta-4 sm:p-6">
                 <div>
                   <label className="mb-2 block text-xs font-bold text-black dark:text-white uppercase">Full Name</label>
                   <input
@@ -117,18 +125,18 @@ const Profile = () => {
                     className="w-full rounded border border-stroke bg-white py-2.5 px-4 text-black focus:border-primary outline-none dark:border-strokedark dark:bg-boxdark dark:text-white"
                   />
                 </div>
-                <div className="flex items-center gap-3 pt-2">
+                <div className="flex flex-col items-stretch gap-2 pt-2 sm:flex-row sm:items-center sm:gap-3">
                   <button
                     onClick={handleUpdate}
                     disabled={isSaving}
-                    className="flex-1 flex h-11 items-center justify-center gap-2 rounded bg-success font-semibold text-white hover:bg-opacity-90 disabled:bg-opacity-50 transition-all"
+                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-success font-semibold text-white transition-all hover:bg-opacity-90 disabled:bg-opacity-50"
                   >
                     {isSaving ? <span className="h-5 w-5 animate-spin border-2 border-white border-t-transparent rounded-full" /> : <BsCheckLg />}
                     Save Changes
                   </button>
                   <button
                     onClick={() => setIsEditing(false)}
-                    className="flex-1 flex h-11 items-center justify-center gap-2 rounded bg-danger font-semibold text-white hover:bg-opacity-90 transition-all"
+                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-danger font-semibold text-white transition-all hover:bg-opacity-90"
                   >
                     <BsXLg /> Cancel
                   </button>
@@ -137,8 +145,8 @@ const Profile = () => {
             )}
 
             {/* Quick Stats Grid */}
-            <div className="mx-auto mt-8 mb-8 grid max-w-150 grid-cols-2 rounded-md border border-stroke py-4 dark:border-strokedark dark:bg-[#37404F]">
-              <div className="flex flex-col items-center border-r border-stroke px-4 dark:border-strokedark">
+            <div className="mx-auto mb-8 mt-8 grid max-w-150 grid-cols-1 rounded-2xl border border-stroke py-4 dark:border-strokedark dark:bg-[#37404F] sm:grid-cols-2">
+              <div className="flex flex-col items-center border-b border-stroke px-4 pb-3 dark:border-strokedark sm:border-b-0 sm:border-r sm:pb-0">
                 <span className="text-[10px] font-black text-bodydark2 uppercase tracking-widest">Security Level</span>
                 <span className="text-sm font-bold flex items-center gap-1.5 text-success mt-1">
                   <BsShieldCheck /> {role?.toString().toUpperCase()}
@@ -146,7 +154,7 @@ const Profile = () => {
               </div>
               <div className="flex flex-col items-center px-4">
                 <span className="text-[10px] font-black text-bodydark2 uppercase tracking-widest">Verified Email</span>
-                <span className="text-sm font-bold text-black dark:text-white truncate max-w-full mt-1">
+                <span className="max-w-full truncate px-3 text-center text-sm font-bold text-black dark:text-white sm:px-0 mt-1">
                   {user?.email}
                 </span>
               </div>
