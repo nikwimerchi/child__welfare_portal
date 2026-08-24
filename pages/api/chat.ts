@@ -1,20 +1,24 @@
-<<<<<<< HEAD
 import OpenAI from 'openai';
 import { createClient } from '@supabase/supabase-js';
-=======
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
-import { fileURLToPath, URL } from 'node:url';
->>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7
 
-export default defineConfig({
-    plugins: [react()],
+interface ChatMessage {
+    role: 'user' | 'assistant';
+    content: string;
+}
 
-<<<<<<< HEAD
+interface ChatRequestBody {
+    messages?: unknown;
+    childId?: unknown;
+}
+
 const getEnv = () => {
-    const openAIApiKey = process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY;
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
+    const runtime = globalThis as typeof globalThis & {
+        process?: { env?: Record<string, string | undefined> };
+    };
+    const env = runtime.process?.env ?? {};
+    const openAIApiKey = env.OPENAI_API_KEY || env.VITE_OPENAI_API_KEY;
+    const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY;
 
     if (!openAIApiKey) {
         throw new Error('Missing OPENAI_API_KEY. Please add it to your environment variables.');
@@ -37,9 +41,22 @@ export default async function handler(req: Request) {
     }
 
     try {
-        const body = await req.json();
-        const messages = Array.isArray(body?.messages) ? body.messages as ChatMessage[] : [];
-        const childId = body?.childId;
+        const body = await req.json() as ChatRequestBody;
+        const messages = Array.isArray(body.messages)
+            ? body.messages.filter((message): message is ChatMessage => (
+                typeof message === 'object'
+                && message !== null
+                && 'role' in message
+                && 'content' in message
+                && ((message as { role: unknown }).role === 'user'
+                    || (message as { role: unknown }).role === 'assistant')
+                && typeof (message as { content: unknown }).content === 'string'
+                && (message as { content: string }).content.trim().length > 0
+            ))
+            : [];
+        const childId = typeof body.childId === 'string' && body.childId.trim().length > 0
+            ? body.childId
+            : undefined;
 
         if (messages.length === 0) {
             return new Response(JSON.stringify({ error: 'At least one chat message is required.' }), {
@@ -160,47 +177,3 @@ Remember: You are a supportive assistant, not a medical professional. Always def
         });
     }
 }
-=======
-    resolve: {
-        alias: {
-            '@': fileURLToPath(new URL('./src', import.meta.url)),
-        },
-    },
-
-    server: {
-        port: 5173,
-        host: true,
-        proxy: {
-            '/api': {
-                target: 'http://localhost:3000', // Your backend server
-                changeOrigin: true,
-            },
-        },
-    },
-
-    build: {
-        outDir: 'dist',
-        sourcemap: true,
-        rollupOptions: {
-            output: {
-                manualChunks(id) {
-                    if (id.includes('node_modules')) {
-                        if (id.includes('react') || id.includes('react-dom')) {
-                            return 'vendor-react';
-                        }
-                        if (id.includes('openai') || id.includes('@supabase')) {
-                            return 'vendor-ai';
-                        }
-                        return 'vendor-other';
-                    }
-                }
-            }
-        },
-        chunkSizeWarningLimit: 2000,
-    },
-
-    css: {
-        postcss: './postcss.config.js',
-    }
-});
->>>>>>> 66f3fd9c6e14479f956b321c9b7361d45c2e43c7

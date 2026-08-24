@@ -558,7 +558,7 @@ const AdminParentList = () => {
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-3 sm:p-4 md:p-6 2xl:p-10">
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Parents</h2>
@@ -590,7 +590,7 @@ const AdminParentList = () => {
           const colors = getColorClasses(stat.color);
           const Icon = stat.icon;
           return (
-            <div key={index} className="rounded-xl border border-stroke bg-white p-3 shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark sm:p-4">
+            <div key={index} className="rounded-2xl border border-stroke bg-white p-3 shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg dark:border-strokedark dark:bg-boxdark sm:p-4">
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${colors.bg} ${colors.text} ${colors.darkBg} ${colors.darkText} sm:h-10 sm:w-10`}>
                   <Icon size={16} className="sm:size-[20]" />

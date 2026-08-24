@@ -1,5 +1,5 @@
 /* src/pages/advisor/DashboardHome.tsx */
-import React from 'react';
+import { useEffect, useState } from 'react';
 import RegistrationChart from '../../src/components/RegistrationChart'; 
 import { 
   BsPeople, 
@@ -7,22 +7,86 @@ import {
   BsCalendarCheck, 
   BsArrowUpRight 
 } from 'react-icons/bs';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
+import { supabase } from '../../utils/supabaseClient';
+import { useAuth } from '../../src/hooks/useAuth';
 
 const AdvisorDashboardHome = () => {
-   
-    const chartData = [
-        { month: 'Jan', advisors: 5, families: 20, children: 45 },
-        { month: 'Feb', advisors: 8, families: 25, children: 52 },
-        { month: 'Mar', advisors: 12, families: 30, children: 68 },
-        { month: 'Apr', advisors: 15, families: 35, children: 80 },
-    ];
+    const navigate = useNavigate();
+    const { profile } = useAuth();
+    const [loading, setLoading] = useState(true);
+    const [stats, setStats] = useState([
+        { title: 'Total Children', value: '0', icon: <BsPeople size={20} />, trend: 'Assigned sector', color: 'text-primary' },
+        { title: 'At Risk', value: '0', icon: <BsExclamationTriangle size={20} />, trend: 'Latest assessments', color: 'text-danger' },
+        { title: 'Due Checkups', value: '0', icon: <BsCalendarCheck size={20} />, trend: 'No recent assessment', color: 'text-warning' },
+        { title: 'New This Week', value: '0', icon: <BsArrowUpRight size={20} />, trend: 'Recent registrations', color: 'text-meta-3' },
+    ]);
+    const [chartData, setChartData] = useState([
+        { month: 'Jan', advisors: 0, families: 0, children: 0 },
+        { month: 'Feb', advisors: 0, families: 0, children: 0 },
+        { month: 'Mar', advisors: 0, families: 0, children: 0 },
+        { month: 'Apr', advisors: 0, families: 0, children: 0 },
+        { month: 'May', advisors: 0, families: 0, children: 0 },
+        { month: 'Jun', advisors: 0, families: 0, children: 0 },
+    ]);
 
-    const stats = [
-        { title: "Total Children", value: "1,284", icon: <BsPeople size={20} />, trend: "+12%", color: "text-primary" },
-        { title: "At Risk", value: "8", icon: <BsExclamationTriangle size={20} />, trend: "-2%", color: "text-danger" },
-        { title: "Due Checkups", value: "42", icon: <BsCalendarCheck size={20} />, trend: "+5%", color: "text-warning" },
-        { title: "New This Week", value: "12", icon: <BsArrowUpRight size={20} />, trend: "+18%", color: "text-meta-3" },
-    ];
+    useEffect(() => {
+        const loadDashboard = async () => {
+            try {
+                const sector = typeof profile?.sector === 'string' ? profile.sector.trim() : '';
+                let childrenQuery = supabase.from('children').select('id, created_at, sector');
+                if (sector) childrenQuery = childrenQuery.eq('sector', sector);
+                const { data: children, error: childrenError } = await childrenQuery;
+                if (childrenError) throw childrenError;
+
+                const childIds = (children || []).map(child => child.id);
+                const { data: measurements, error: measurementsError } = childIds.length
+                    ? await supabase.from('measurements').select('child_id, status, recorded_at').in('child_id', childIds).order('recorded_at', { ascending: false })
+                    : { data: [], error: null };
+                if (measurementsError) throw measurementsError;
+
+                const latest = new Map<string, { status: string | null; recorded_at: string }>();
+                (measurements || []).forEach(measurement => {
+                    if (!latest.has(measurement.child_id)) latest.set(measurement.child_id, measurement);
+                });
+                const atRisk = [...latest.values()].filter(measurement => ['SAM', 'MAM', 'Red', 'Yellow'].includes(measurement.status || '')).length;
+                const dueCheckups = (children || []).filter(child => !latest.has(child.id)).length;
+                const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+                const newThisWeek = (children || []).filter(child => new Date(child.created_at).getTime() >= weekAgo).length;
+
+                setStats([
+                    { title: 'Total Children', value: String(children?.length || 0), icon: <BsPeople size={20} />, trend: sector || 'All assigned records', color: 'text-primary' },
+                    { title: 'At Risk', value: String(atRisk), icon: <BsExclamationTriangle size={20} />, trend: 'Needs follow-up', color: 'text-danger' },
+                    { title: 'Due Checkups', value: String(dueCheckups), icon: <BsCalendarCheck size={20} />, trend: 'No assessment recorded', color: 'text-warning' },
+                    { title: 'New This Week', value: String(newThisWeek), icon: <BsArrowUpRight size={20} />, trend: 'Recent registrations', color: 'text-meta-3' },
+                ]);
+
+                const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const months = Array.from({ length: 6 }, (_, index) => {
+                    const date = new Date();
+                    date.setDate(1);
+                    date.setMonth(date.getMonth() - (5 - index));
+                    return { month: monthNames[date.getMonth()], year: date.getFullYear(), monthIndex: date.getMonth() };
+                });
+                setChartData(months.map(item => ({
+                    month: item.month,
+                    advisors: 0,
+                    families: 0,
+                    children: (children || []).filter(child => {
+                        const date = new Date(child.created_at);
+                        return date.getFullYear() === item.year && date.getMonth() === item.monthIndex;
+                    }).length,
+                })));
+            } catch (error) {
+                console.error('Error loading advisor dashboard:', error);
+                toast.error('Failed to load advisor dashboard data');
+            } finally {
+                setLoading(false);
+            }
+        };
+        loadDashboard();
+    }, [profile?.sector]);
 
     return (
         <div className="flex flex-col gap-4">
@@ -62,7 +126,7 @@ const AdvisorDashboardHome = () => {
                             <ChildRow name="Jean D." status="Healthy" sector="Gasabo" date="Yesterday" />
                             <ChildRow name="Marie L." status="Healthy" sector="Nyarugenge" date="Yesterday" />
                         </div>
-                        <button className="mt-6 w-full rounded border border-primary py-2 text-sm font-medium text-primary hover:bg-primary hover:text-white transition-all">
+                        <button onClick={() => navigate('/advisor/children')} className="mt-6 w-full rounded border border-primary py-2 text-sm font-medium text-primary hover:bg-primary hover:text-white transition-all">
                             View All Records
                         </button>
                     </div>
@@ -73,7 +137,7 @@ const AdvisorDashboardHome = () => {
 };
 
 // Sub-components
-const StatCard = ({ title, value, icon, trend, color }: any) => (
+const StatCard = ({ title, value, icon, trend, color }: { title: string; value: string; icon: React.ReactNode; trend: string; color: string }) => (
     <div className="rounded-sm border border-stroke bg-white p-6 shadow-default dark:border-strokedark dark:bg-boxdark">
         <div className="flex items-center justify-between">
             <div>

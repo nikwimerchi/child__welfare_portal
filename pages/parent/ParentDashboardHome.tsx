@@ -53,9 +53,9 @@ interface Appointment {
 
 // --- Sub-Components ---
 const StatCard = ({ icon, color, label, value, subValue }: { icon: any; color: string; label: string; value: string | number; subValue?: string }) => (
-    <div className="rounded-xl border border-stroke bg-white p-5 shadow-default dark:border-strokedark dark:bg-boxdark">
+    <div className="group rounded-2xl border border-stroke bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg dark:border-strokedark dark:bg-boxdark">
         <div className="flex items-center gap-4">
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-opacity-10 ${color} dark:bg-opacity-20`}>
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-opacity-10 ${color} transition-transform duration-300 group-hover:scale-110 dark:bg-opacity-20`}>
                 <div className={`${color}`}>{icon}</div>
             </div>
             <div className="overflow-hidden">
@@ -178,6 +178,22 @@ const ParentDashboardHome = () => {
     useEffect(() => { fetchDashboardData(); }, [fetchDashboardData]);
     useEffect(() => { fetchChildDetails(); }, [fetchChildDetails]);
 
+    useEffect(() => {
+        const channel = supabase
+            .channel('parent_dashboard_changes')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'children' }, () => {
+                fetchDashboardData();
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'measurements' }, () => {
+                fetchChildDetails();
+            })
+            .subscribe();
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [fetchDashboardData, fetchChildDetails]);
+
     // --- Chart Data ---
     const chartData = useMemo(() => {
         if (measurementHistory.length === 0) return [];
@@ -201,7 +217,7 @@ const ParentDashboardHome = () => {
         return 'text-green-500 bg-green-100 dark:bg-green-900/20';
     };
 
-    const unifiedCardClass = "rounded-xl border border-stroke bg-white p-6 shadow-default dark:border-strokedark dark:bg-boxdark";
+    const unifiedCardClass = "rounded-2xl border border-stroke bg-white p-5 shadow-sm transition-shadow hover:shadow-lg dark:border-strokedark dark:bg-boxdark sm:p-6";
     const unifiedButtonClass = "flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2.5 text-sm font-medium text-primary transition-all duration-200 hover:bg-primary hover:text-white dark:hover:text-white";
 
     if (loading) {
@@ -213,10 +229,12 @@ const ParentDashboardHome = () => {
     }
 
     return (
-        <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10 flex flex-col gap-6">
+        <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 bg-slate-50/60 p-4 dark:bg-transparent md:p-6 2xl:p-10">
 
             {/* Header Section */}
-            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div className="relative overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 p-5 shadow-sm dark:border-strokedark dark:from-boxdark dark:via-boxdark dark:to-slate-900 md:p-7">
+                <div className="pointer-events-none absolute -right-12 -top-16 h-40 w-40 rounded-full bg-blue-100/60 blur-3xl dark:bg-blue-900/20" />
+                <div className="relative flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-black dark:text-white sm:text-3xl flex items-center gap-3">
                         Welcome back, {parentProfile?.full_name?.split(' ')[0] || 'Parent'}
@@ -272,6 +290,7 @@ const ParentDashboardHome = () => {
                             </button>
                         ))}
                     </div>
+                </div>
                 </div>
             </div>
 

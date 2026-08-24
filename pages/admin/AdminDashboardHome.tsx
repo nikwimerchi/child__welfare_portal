@@ -76,8 +76,9 @@ const AdminDashboardHome = () => {
         famCount,
         childCount,
         { data: recent },
-        { data: thisMonthUsers },
-        { data: lastMonthUsers },
+        { count: thisMonthCount },
+        { count: lastMonthCount },
+        { count: atRiskCount },
       ] = await Promise.all([
         supabase
           .from('profiles')
@@ -105,21 +106,25 @@ const AdminDashboardHome = () => {
           .select('*', { count: 'exact', head: true })
           .gte('created_at', firstDayOfLastMonth.toISOString())
           .lt('created_at', firstDayOfMonth.toISOString()),
+        supabase
+          .from('measurements')
+          .select('*', { count: 'exact', head: true })
+          .in('status', ['SAM', 'MAM', 'Red', 'Yellow']),
       ]);
 
       const totalUsers = (advCount.count || 0) + (famCount.count || 0);
-      const newThisMonth = thisMonthUsers?.length || 0;
-      const lastMonthCount = lastMonthUsers?.length || 0;
+      const newThisMonth = thisMonthCount || 0;
+      const previousMonthCount = lastMonthCount || 0;
 
-      const growthRate = lastMonthCount > 0
-        ? ((newThisMonth - lastMonthCount) / lastMonthCount) * 100
+      const growthRate = previousMonthCount > 0
+        ? ((newThisMonth - previousMonthCount) / previousMonthCount) * 100
         : newThisMonth > 0 ? 100 : 0;
 
       setStats({
         advisors: advCount.count || 0,
         families: famCount.count || 0,
         children: childCount.count || 0,
-        alerts: 0,
+        alerts: atRiskCount || 0,
         totalUsers,
         newThisMonth,
         growthRate: Math.round(growthRate * 10) / 10,
@@ -242,9 +247,19 @@ const AdminDashboardHome = () => {
       )
       .subscribe();
 
+    const measurementsSubscription = supabase
+      .channel('measurements_changes')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'measurements' },
+        () => fetchDashboardData()
+      )
+      .subscribe();
+
     return () => {
       subscription.unsubscribe();
       childrenSubscription.unsubscribe();
+      measurementsSubscription.unsubscribe();
     };
   }, [fetchDashboardData]);
 
@@ -358,18 +373,21 @@ const AdminDashboardHome = () => {
   ];
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-4 dark:bg-transparent md:p-6 2xl:p-10">
       {/* Header with Welcome Message */}
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="relative mb-6 overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 p-5 shadow-sm dark:border-strokedark dark:from-boxdark dark:via-boxdark dark:to-slate-900 md:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-100/60 blur-3xl dark:bg-blue-900/20" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-black dark:text-white md:text-3xl">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">Operations center</p>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
             Dashboard
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
+          <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-gray-400">
             Welcome back! Here's what's happening with your child welfare programs.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="relative grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-5">
           {/* Refresh Button */}
           <button
             onClick={() => {
@@ -377,7 +395,7 @@ const AdminDashboardHome = () => {
               toast.success('Dashboard refreshed');
             }}
             disabled={loading}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
           >
             <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -386,7 +404,7 @@ const AdminDashboardHome = () => {
           {/* Advisors Button */}
           <button
             onClick={() => navigate('/admin/advisors')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:border-strokedark dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
+            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold text-blue-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800/40 dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
           >
             <BsPersonAdd size={18} />
             Advisors
@@ -395,7 +413,7 @@ const AdminDashboardHome = () => {
           {/* Parents Button */}
           <button
             onClick={() => navigate('/admin/parents')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-green-600 transition-colors hover:bg-green-50 dark:border-strokedark dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
+            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2.5 text-sm font-semibold text-green-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-green-50 dark:border-green-800/40 dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
           >
             <BsPersonPlus size={18} />
             Parents
@@ -404,7 +422,7 @@ const AdminDashboardHome = () => {
           {/* Add Child Button */}
           <button
             onClick={() => navigate('/admin/children/add')}
-            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary/90"
           >
             <BsPlus size={20} />
             Add Child
@@ -413,21 +431,22 @@ const AdminDashboardHome = () => {
           {/* View Reports Button */}
           <button
             onClick={() => navigate('/admin/reports')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsEye size={18} />
             View Reports
           </button>
         </div>
+        </div>
       </div>
 
       {/* Quick Stats Row */}
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-6">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
         {quickStats.map((stat, index) => (
           <div
             key={index}
             onClick={() => stat.path && navigate(stat.path)}
-            className={`rounded-xl border border-stroke ${stat.bg} p-3 text-center shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark cursor-pointer hover:scale-105`}
+            className={`group cursor-pointer rounded-xl border border-stroke ${stat.bg} p-3 text-center shadow-sm transition-all hover:-translate-y-1 hover:shadow-md dark:border-strokedark dark:bg-boxdark`}
           >
             <p className="text-[10px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
               {stat.label}
@@ -440,14 +459,14 @@ const AdminDashboardHome = () => {
       </div>
 
       {/* Main Stats Cards */}
-      <div className="grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
         {mainStatCards.map((card, i) => (
           <div
             key={i}
             onClick={() => navigate(card.path)}
-            className={`rounded-xl border ${card.border} bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md hover:scale-105 cursor-pointer dark:bg-boxdark`}
+            className={`group cursor-pointer rounded-2xl border ${card.border} bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg dark:bg-boxdark md:p-6`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${card.bg} ${card.color} transition-transform duration-300 group-hover:scale-110`}>
               {card.icon}
             </div>
             <div className="mt-3">
@@ -466,14 +485,14 @@ const AdminDashboardHome = () => {
       </div>
 
       {/* Additional Stats Cards */}
-      <div className="mt-4 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
         {additionalStatCards.map((card, i) => (
           <div
             key={`extra-${i}`}
             onClick={() => card.path !== '#' && navigate(card.path)}
-            className={`rounded-xl border ${card.border} bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md ${card.path !== '#' ? 'hover:scale-105 cursor-pointer' : ''} dark:bg-boxdark`}
+            className={`rounded-2xl border ${card.border} bg-white p-5 shadow-sm transition-all duration-300 ${card.path !== '#' ? 'cursor-pointer hover:-translate-y-1 hover:shadow-lg' : ''} dark:bg-boxdark md:p-6`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${card.bg} ${card.color}`}>
               {card.icon}
             </div>
             <div className="mt-3">

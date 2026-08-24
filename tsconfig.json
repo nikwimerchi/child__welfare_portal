@@ -19,6 +19,9 @@
         "resolveJsonModule": true,
         "isolatedModules": true,
         "noEmit": true,
+        "types": [
+            "node"
+        ],
         "jsx": "react-jsx",
         "paths": {
             "@/*": [

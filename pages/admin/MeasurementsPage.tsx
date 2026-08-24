@@ -112,7 +112,7 @@ const StatusBadge = ({ status }: { status?: string }) => {
 };
 
 // 💡 FIX: Unified card class applying dark mode automatically
-const cardClass = "rounded-xl border border-stroke bg-white p-4 shadow-default dark:border-strokedark dark:bg-boxdark";
+const cardClass = "rounded-2xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark";
 
 const MeasurementsPage = () => {
     // State
@@ -298,7 +298,7 @@ const MeasurementsPage = () => {
     };
 
     return (
-        <div className="mx-auto max-w-screen-2xl p-3 sm:p-4 md:p-6 2xl:p-10">
+        <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
             {/* Header */}
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>

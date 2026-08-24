@@ -17,6 +17,7 @@ import { format, formatDistanceToNow, parseISO } from 'date-fns';
 // 💡 FIX: Extend the imported Advisor type to include 'status'
 interface ExtendedAdvisor extends Advisor {
   status: string;
+  national_id?: string;
 }
 
 interface FilterOptions {
@@ -450,7 +451,7 @@ const AdminAdvisorList = () => {
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-3 sm:p-4 md:p-6 2xl:p-10">
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
       {/* Header */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -484,7 +485,7 @@ const AdminAdvisorList = () => {
           const colors = getColorClasses(stat.color);
           const Icon = stat.icon;
           return (
-            <div key={index} className="rounded-xl border border-stroke bg-white p-3 shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark sm:p-4">
+            <div key={index} className="rounded-2xl border border-stroke bg-white p-3 shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg dark:border-strokedark dark:bg-boxdark sm:p-4">
               <div className="flex items-center gap-2 sm:gap-3">
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${colors.bg} ${colors.text} ${colors.darkBg} ${colors.darkText} sm:h-10 sm:w-10`}>
                   <Icon size={16} className="sm:size-[20]" />
@@ -500,7 +501,7 @@ const AdminAdvisorList = () => {
       </div>
 
       {/* Search and Filters */}
-      <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
+      <div className="mb-4 rounded-2xl border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 sm:left-4">

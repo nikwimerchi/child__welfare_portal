@@ -118,7 +118,7 @@ const AuditLogs = () => {
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
 
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -135,7 +135,7 @@ const AuditLogs = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
           <button
             onClick={handleRefresh}
             disabled={loading || refreshing}
@@ -157,12 +157,12 @@ const AuditLogs = () => {
       </div>
 
       {/* Logs Table */}
-      <div className="rounded-sm border border-stroke bg-white px-5 pt-6 pb-2.5 shadow-default dark:border-strokedark dark:bg-boxdark sm:px-7.5 xl:pb-1">
+      <div className="rounded-2xl border border-stroke bg-white px-3 pb-3 pt-4 shadow-sm dark:border-strokedark dark:bg-boxdark sm:px-5 sm:pt-6 xl:pb-1">
         <div className="flex flex-col">
 
           {/* Table Header */}
-          <div className="grid grid-cols-4 rounded-sm bg-gray-2 dark:bg-meta-4">
-            <div className="p-2.5 xl:p-5">
+          <div className="grid grid-cols-2 rounded-lg bg-gray-2 dark:bg-meta-4 sm:grid-cols-4">
+            <div className="col-span-2 p-2.5 sm:col-span-1 xl:p-5">
               <p className="text-sm font-bold uppercase text-black dark:text-white">Timestamp</p>
             </div>
             <div className="p-2.5 text-center xl:p-5">
@@ -190,10 +190,10 @@ const AuditLogs = () => {
           ) : (
             logs.map((log) => (
               <div
-                className="grid grid-cols-4 border-b border-stroke transition-colors hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50"
+                className="grid grid-cols-2 border-b border-stroke transition-colors hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50 sm:grid-cols-4"
                 key={log.id}
               >
-                <div className="flex items-center gap-2 p-2.5 xl:p-5">
+                <div className="col-span-2 flex items-center gap-2 p-2.5 sm:col-span-1 xl:p-5">
                   <BsClockHistory className="flex-shrink-0 text-bodydark2" />
                   <div>
                     <p className="text-xs font-medium text-black dark:text-white">

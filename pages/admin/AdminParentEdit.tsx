@@ -206,7 +206,7 @@ const AdminParentEdit = () => {
     const provinces = Object.keys(RWANDA_LOCATIONS);
 
     return (
-        <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
+        <div className="mx-auto max-w-4xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-3">
                     <button
@@ -222,10 +222,10 @@ const AdminParentEdit = () => {
                         </p>
                     </div>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
                     <button
                         onClick={() => navigate('/admin/parents')}
-                        className="inline-flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
                     >
                         <BsX size={18} />
                         Cancel
@@ -233,7 +233,7 @@ const AdminParentEdit = () => {
                     <button
                         onClick={handleSubmit}
                         disabled={saving}
-                        className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
                     >
                         <BsSave size={18} />
                         {saving ? 'Saving...' : 'Save Changes'}
@@ -243,7 +243,7 @@ const AdminParentEdit = () => {
 
             <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Personal Information */}
-                <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+                <div className="rounded-2xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-6">
                     <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Personal Information</h3>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
@@ -341,7 +341,7 @@ const AdminParentEdit = () => {
                 </div>
 
                 {/* Location Information */}
-                <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+                <div className="rounded-2xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-6">
                     <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Location Information</h3>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {/* Province */}
@@ -444,7 +444,7 @@ const AdminParentEdit = () => {
                 </div>
 
                 {/* Status */}
-                <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+                <div className="rounded-2xl border border-stroke bg-white p-4 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-6">
                     <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Status</h3>
                     <div>
                         <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
