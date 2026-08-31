@@ -11,6 +11,7 @@ import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
+import AddMeasurementPage from './pages/admin/AddMeasurementPage';
 
 // Advisor Pages (add, edit, view)
 import AddAdvisorPage from './pages/admin/AddAdvisorPage';
@@ -163,7 +164,10 @@ function AppContent() {
           <Route path="children/edit/:id" element={<EditChildPage />} />
           <Route path="children/view/:id" element={<ViewChildPage />} />
 
+          {/* Measurements */}
           <Route path="measurements" element={<MeasurementsPage />} />
+          <Route path="measurements/add" element={<AddMeasurementPage />} />
+
           <Route path="profile" element={<Profile />} />
         </Route>
 
@@ -180,6 +184,7 @@ function AppContent() {
           <Route path="dashboard" element={<AdvisorDashboardHome />} />
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
+          <Route path="measurements/add" element={<AddMeasurementPage />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
