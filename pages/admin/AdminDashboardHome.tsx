@@ -313,8 +313,8 @@ const AdminDashboardHome = () => {
       color: 'text-yellow-600 dark:text-yellow-400',
       bg: 'bg-yellow-100 dark:bg-yellow-900/20',
       border: 'border-yellow-200 dark:border-yellow-800/30',
-      path: '/admin/alerts',
-      description: 'View all alerts'
+      path: '/admin/measurements',
+      description: 'View at‑risk children'
     },
   ];
 
@@ -326,8 +326,8 @@ const AdminDashboardHome = () => {
       color: 'text-purple-600 dark:text-purple-400',
       bg: 'bg-purple-100 dark:bg-purple-900/20',
       border: 'border-purple-200 dark:border-purple-800/30',
-      path: '/admin/users',
-      description: 'View all users'
+      path: '/admin/parents',
+      description: 'View all parents'
     },
     {
       label: 'New This Month',
@@ -336,8 +336,8 @@ const AdminDashboardHome = () => {
       color: 'text-indigo-600 dark:text-indigo-400',
       bg: 'bg-indigo-100 dark:bg-indigo-900/20',
       border: 'border-indigo-200 dark:border-indigo-800/30',
-      path: '/admin/reports',
-      description: 'View monthly reports'
+      path: '/admin/dashboard',
+      description: 'View monthly summary'
     },
     {
       label: 'Growth Rate',
@@ -348,8 +348,8 @@ const AdminDashboardHome = () => {
       color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
       bg: stats.growthRate >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20',
       border: stats.growthRate >= 0 ? 'border-green-200 dark:border-green-800/30' : 'border-red-200 dark:border-red-800/30',
-      path: '/admin/reports',
-      description: 'View growth analytics'
+      path: '/admin/dashboard',
+      description: 'Growth analytics'
     },
     {
       label: 'Last Updated',
@@ -367,9 +367,9 @@ const AdminDashboardHome = () => {
     { label: 'Advisors', value: stats.advisors, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-900/20', path: '/admin/advisors' },
     { label: 'Parents', value: stats.families, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-900/20', path: '/admin/parents' },
     { label: 'Children', value: stats.children, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-900/20', path: '/admin/children' },
-    { label: 'Alerts', value: stats.alerts, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-900/20', path: '/admin/alerts' },
-    { label: 'Total Users', value: stats.totalUsers, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', path: '/admin/users' },
-    { label: 'Growth', value: `${stats.growthRate}%`, color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400', bg: stats.growthRate >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20', path: '/admin/reports' },
+    { label: 'Alerts', value: stats.alerts, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-900/20', path: '/admin/measurements' },
+    { label: 'Total Users', value: stats.totalUsers, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', path: '/admin/parents' },
+    { label: 'Growth', value: `${stats.growthRate}%`, color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400', bg: stats.growthRate >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20', path: '/admin/dashboard' },
   ];
 
   return (
@@ -378,65 +378,65 @@ const AdminDashboardHome = () => {
       <div className="relative mb-6 overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 p-5 shadow-sm dark:border-strokedark dark:from-boxdark dark:via-boxdark dark:to-slate-900 md:p-7">
         <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-100/60 blur-3xl dark:bg-blue-900/20" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">Operations center</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
-            Dashboard
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-gray-400">
-            Welcome back! Here's what's happening with your child welfare programs.
-          </p>
-        </div>
-        <div className="relative grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-5">
-          {/* Refresh Button */}
-          <button
-            onClick={() => {
-              fetchDashboardData();
-              toast.success('Dashboard refreshed');
-            }}
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
-          >
-            <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          <div>
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">Operations center</p>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+              Dashboard
+            </h1>
+            <p className="mt-1 max-w-xl text-sm text-slate-500 dark:text-gray-400">
+              Welcome back! Here's what's happening with your child welfare programs.
+            </p>
+          </div>
+          <div className="relative grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-5">
+            {/* Refresh Button */}
+            <button
+              onClick={() => {
+                fetchDashboardData();
+                toast.success('Dashboard refreshed');
+              }}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
+            >
+              <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
 
-          {/* Advisors Button */}
-          <button
-            onClick={() => navigate('/admin/advisors')}
-            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold text-blue-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800/40 dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
-          >
-            <BsPersonAdd size={18} />
-            Advisors
-          </button>
+            {/* Advisors Button */}
+            <button
+              onClick={() => navigate('/admin/advisors')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold text-blue-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800/40 dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
+            >
+              <BsPersonAdd size={18} />
+              Advisors
+            </button>
 
-          {/* Parents Button */}
-          <button
-            onClick={() => navigate('/admin/parents')}
-            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2.5 text-sm font-semibold text-green-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-green-50 dark:border-green-800/40 dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
-          >
-            <BsPersonPlus size={18} />
-            Parents
-          </button>
+            {/* Parents Button */}
+            <button
+              onClick={() => navigate('/admin/parents')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2.5 text-sm font-semibold text-green-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-green-50 dark:border-green-800/40 dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
+            >
+              <BsPersonPlus size={18} />
+              Parents
+            </button>
 
-          {/* Add Child Button */}
-          <button
-            onClick={() => navigate('/admin/children/add')}
-            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary/90"
-          >
-            <BsPlus size={20} />
-            Add Child
-          </button>
+            {/* Add Child Button – icon size now 18 to match others */}
+            <button
+              onClick={() => navigate('/admin/children')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-primary/30 bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/5 dark:border-primary/40 dark:bg-boxdark dark:text-primary/80 dark:hover:bg-primary/10"
+            >
+              <BsPlus size={18} />
+              Child
+            </button>
 
-          {/* View Reports Button */}
-          <button
-            onClick={() => navigate('/admin/reports')}
-            className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
-          >
-            <BsEye size={18} />
-            View Reports
-          </button>
-        </div>
+            {/* View Reports Button */}
+            <button
+              onClick={() => navigate('/admin/measurements')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              <BsEye size={18} />
+              View Reports
+            </button>
+          </div>
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 /* src/pages/admin/AdminAdvisorList.tsx */
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import {
   BsPersonPlus, BsTrash, BsPencilSquare, BsSearch,
@@ -9,12 +9,10 @@ import {
   BsPersonCircle, BsChevronDown, BsChevronUp, BsBuildings, BsXLg
 } from 'react-icons/bs';
 import { toast } from 'react-hot-toast';
-import AddAdvisorModal from '../../src/components/Modals/AddAdvisorModal';
-import UpdateAdvisorModal from '../../src/components/Modals/UpdateAdvisorModal';
 import { Advisor } from '../../src/types';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 
-// 💡 FIX: Extend the imported Advisor type to include 'status'
 interface ExtendedAdvisor extends Advisor {
   status: string;
   national_id?: string;
@@ -36,14 +34,10 @@ interface AdvisorStats {
 }
 
 const AdminAdvisorList = () => {
-  // 💡 FIX: Use ExtendedAdvisor instead of Advisor
+  const navigate = useNavigate();
   const [advisors, setAdvisors] = useState<ExtendedAdvisor[]>([]);
   const [filteredAdvisors, setFilteredAdvisors] = useState<ExtendedAdvisor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [selectedAdvisor, setSelectedAdvisor] = useState<ExtendedAdvisor | null>(null);
-  const [showAdvisorDetails, setShowAdvisorDetails] = useState<ExtendedAdvisor | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<FilterOptions>({
@@ -63,7 +57,8 @@ const AdminAdvisorList = () => {
     districts: 0,
   });
 
-  // Format date helper
+  const channelNameRef = useRef(`advisor_changes_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
+
   const formatDate = (dateString: string) => {
     if (!dateString) return 'N/A';
     try {
@@ -94,7 +89,6 @@ const AdminAdvisorList = () => {
     }
   };
 
-  // Fetch advisors
   const fetchAdvisors = useCallback(async () => {
     try {
       setLoading(true);
@@ -105,15 +99,8 @@ const AdminAdvisorList = () => {
         .eq('role', 'advisor')
         .order('created_at', { ascending: false });
 
-      if (error) {
-        console.error('Supabase error:', error);
-        throw error;
-      }
+      if (error) throw error;
 
-      console.log('Advisors fetched:', data);
-      console.log('Number of advisors:', data?.length || 0);
-
-      // 💡 FIX: Map to ExtendedAdvisor
       const formattedData: ExtendedAdvisor[] = (data || []).map((item: any) => ({
         id: item.id,
         full_name: item.full_name || '',
@@ -132,9 +119,7 @@ const AdminAdvisorList = () => {
       }));
 
       setAdvisors(formattedData);
-      setFilteredAdvisors(formattedData);
 
-      // Calculate stats
       const active = formattedData.filter(a => a.status !== 'inactive');
       const inactive = formattedData.filter(a => a.status === 'inactive');
       const sectors = new Set(formattedData.map(a => a.sector).filter(Boolean));
@@ -154,7 +139,6 @@ const AdminAdvisorList = () => {
           duration: 5000,
         });
       }
-
     } catch (error: any) {
       console.error('Fetch error:', error.message);
       toast.error('Failed to load advisors: ' + error.message);
@@ -163,7 +147,6 @@ const AdminAdvisorList = () => {
     }
   }, []);
 
-  // Apply filters and search
   const applyFilters = useCallback(() => {
     let result = [...advisors];
 
@@ -221,7 +204,6 @@ const AdminAdvisorList = () => {
     setFilteredAdvisors(result);
   }, [advisors, searchTerm, filters]);
 
-  // Toggle expand for mobile
   const toggleRow = (id: string) => {
     setExpandedRows(prev => {
       const newSet = new Set(prev);
@@ -234,38 +216,27 @@ const AdminAdvisorList = () => {
     });
   };
 
-  // Handle delete
   const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete advisor "${name}"?`)) {
+      const toastId = toast.loading(`Deleting advisor "${name}"...`);
       try {
-        setIsDeleting(true);
-        const toastId = toast.loading(`Deleting advisor "${name}"...`);
-
         const { error } = await supabase
           .from('profiles')
           .delete()
           .eq('id', id);
 
         if (error) throw error;
-
-        setAdvisors(prev => prev.filter(adv => adv.id !== id));
-        setFilteredAdvisors(prev => prev.filter(adv => adv.id !== id));
-
         toast.success(`Advisor "${name}" deleted successfully`, { id: toastId });
-
-        setTimeout(() => {
-          fetchAdvisors();
-        }, 500);
+        await fetchAdvisors();
       } catch (error: any) {
         console.error('Delete error:', error);
-        toast.error('Error deleting advisor: ' + error.message);
+        toast.error('Error deleting advisor: ' + error.message, { id: toastId });
       } finally {
         setIsDeleting(false);
       }
     }
   };
 
-  // Handle bulk delete
   const handleBulkDelete = async () => {
     if (selectedAdvisors.length === 0) {
       toast.error('No advisors selected');
@@ -274,50 +245,26 @@ const AdminAdvisorList = () => {
 
     if (window.confirm(`Are you sure you want to delete ${selectedAdvisors.length} advisor(s)?`)) {
       setIsDeleting(true);
+      const toastId = toast.loading(`Deleting ${selectedAdvisors.length} advisor(s)...`);
       try {
-        const toastId = toast.loading(`Deleting ${selectedAdvisors.length} advisor(s)...`);
-
         const { error } = await supabase
           .from('profiles')
           .delete()
           .in('id', selectedAdvisors);
 
         if (error) throw error;
-
-        setAdvisors(prev => prev.filter(adv => !selectedAdvisors.includes(adv.id)));
-        setFilteredAdvisors(prev => prev.filter(adv => !selectedAdvisors.includes(adv.id)));
-        setSelectedAdvisors([]);
-
         toast.success(`${selectedAdvisors.length} advisor(s) deleted successfully`, { id: toastId });
-
-        setTimeout(() => {
-          fetchAdvisors();
-        }, 500);
+        setSelectedAdvisors([]);
+        await fetchAdvisors();
       } catch (error: any) {
         console.error('Bulk delete error:', error);
-        toast.error('Error deleting advisors: ' + error.message);
+        toast.error('Error deleting advisors: ' + error.message, { id: toastId });
       } finally {
         setIsDeleting(false);
       }
     }
   };
 
-  // Handle edit
-  const handleEdit = (advisor: ExtendedAdvisor) => {
-    if (!advisor || !advisor.id) {
-      toast.error('Invalid advisor data');
-      return;
-    }
-    setSelectedAdvisor(advisor);
-    setIsEditModalOpen(true);
-  };
-
-  // Handle view details
-  const handleViewDetails = (advisor: ExtendedAdvisor) => {
-    setShowAdvisorDetails(advisor);
-  };
-
-  // Handle select all
   const handleSelectAll = () => {
     if (selectedAdvisors.length === filteredAdvisors.length) {
       setSelectedAdvisors([]);
@@ -326,7 +273,6 @@ const AdminAdvisorList = () => {
     }
   };
 
-  // Handle single select
   const handleSelect = (id: string) => {
     setSelectedAdvisors(prev =>
       prev.includes(id)
@@ -335,7 +281,6 @@ const AdminAdvisorList = () => {
     );
   };
 
-  // Export to CSV
   const handleExport = () => {
     if (filteredAdvisors.length === 0) {
       toast.error('No advisors to export');
@@ -356,9 +301,16 @@ const AdminAdvisorList = () => {
         formatTime(adv.created_at),
       ]);
 
+      const escapeCsvField = (field: string) => {
+        if (field.includes('"') || field.includes(',') || field.includes('\n')) {
+          return `"${field.replace(/"/g, '""')}"`;
+        }
+        return field;
+      };
+
       const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.join(','))
+        headers.map(escapeCsvField).join(','),
+        ...rows.map(row => row.map(escapeCsvField).join(','))
       ].join('\n');
 
       const blob = new Blob([csvContent], { type: 'text/csv' });
@@ -376,7 +328,6 @@ const AdminAdvisorList = () => {
     }
   };
 
-  // Get unique sectors and districts for filters
   const uniqueSectors = useMemo(() =>
     [...new Set(advisors.map(adv => adv.sector).filter(Boolean))].sort(),
     [advisors]
@@ -387,18 +338,15 @@ const AdminAdvisorList = () => {
     [advisors]
   );
 
-  // Initial fetch
   useEffect(() => {
     fetchAdvisors();
 
-    // Real-time subscription
     const channel = supabase
-      .channel('advisor_changes')
+      .channel(channelNameRef.current)
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'profiles', filter: 'role=eq.advisor' },
         () => {
           fetchAdvisors();
-          toast.success('Advisor list updated', { icon: '🔄' });
         }
       )
       .subscribe();
@@ -408,12 +356,10 @@ const AdminAdvisorList = () => {
     };
   }, [fetchAdvisors]);
 
-  // Apply filters when dependencies change
   useEffect(() => {
     applyFilters();
   }, [applyFilters]);
 
-  // Clear filters
   const clearFilters = () => {
     setSearchTerm('');
     setFilters({
@@ -426,10 +372,8 @@ const AdminAdvisorList = () => {
     setShowFilters(false);
   };
 
-  // Helper to check if filters are active
   const hasActiveFilters = filters.sector || filters.district || filters.status !== 'all' || filters.dateRange !== 'all' || searchTerm;
 
-  // Stat cards
   const statCards = [
     { label: 'Total', value: stats.total, icon: BsPersonCircle, color: 'blue' },
     { label: 'Active', value: stats.active, icon: BsCheckCircle, color: 'green' },
@@ -469,7 +413,7 @@ const AdminAdvisorList = () => {
             <span className="hidden sm:inline">Export</span>
           </button>
           <button
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => navigate('/admin/advisors/add')}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
             <BsPersonPlus size={16} className="sm:size-[20]" />
@@ -656,6 +600,8 @@ const AdminAdvisorList = () => {
                   <button
                     onClick={() => toggleRow(advisor.id)}
                     className="mt-0.5 rounded-lg p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-boxdark-2"
+                    aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                    aria-expanded={isExpanded}
                   >
                     {isExpanded ? <BsChevronUp size={14} /> : <BsChevronDown size={14} />}
                   </button>
@@ -705,14 +651,16 @@ const AdminAdvisorList = () => {
                     </p>
                     <div className="flex gap-1.5 pt-1.5">
                       <button
-                        onClick={() => handleViewDetails(advisor)}
+                        onClick={() => navigate(`/admin/advisors/view/${advisor.id}`)}
                         className="flex-1 rounded-lg bg-blue-500/10 py-1.5 text-xs font-medium text-blue-500 hover:bg-blue-500/20 transition-colors"
+                        aria-label={`View details of ${advisor.full_name}`}
                       >
                         View
                       </button>
                       <button
-                        onClick={() => handleEdit(advisor)}
+                        onClick={() => navigate(`/admin/advisors/edit/${advisor.id}`)}
                         className="flex-1 rounded-lg border border-stroke py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
+                        aria-label={`Edit ${advisor.full_name}`}
                       >
                         Edit
                       </button>
@@ -720,6 +668,7 @@ const AdminAdvisorList = () => {
                         onClick={() => handleDelete(advisor.id, advisor.full_name)}
                         disabled={isDeleting}
                         className="flex-1 rounded-lg bg-red-500/10 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                        aria-label={`Delete ${advisor.full_name}`}
                       >
                         Delete
                       </button>
@@ -744,6 +693,7 @@ const AdminAdvisorList = () => {
                     checked={selectedAdvisors.length === filteredAdvisors.length && filteredAdvisors.length > 0}
                     onChange={handleSelectAll}
                     className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
+                    aria-label="Select all advisors"
                   />
                 </th>
                 <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Name</th>
@@ -773,6 +723,7 @@ const AdminAdvisorList = () => {
                         checked={selectedAdvisors.includes(adv.id)}
                         onChange={() => handleSelect(adv.id)}
                         className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
+                        aria-label={`Select ${adv.full_name}`}
                       />
                     </td>
                     <td className="py-3 px-4">
@@ -849,16 +800,18 @@ const AdminAdvisorList = () => {
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
-                          onClick={() => handleViewDetails(adv)}
+                          onClick={() => navigate(`/admin/advisors/view/${adv.id}`)}
                           className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all dark:hover:bg-blue-500/20 sm:p-2"
                           title="View details"
+                          aria-label={`View details of ${adv.full_name}`}
                         >
                           <BsEye size={16} className="sm:size-[18]" />
                         </button>
                         <button
-                          onClick={() => handleEdit(adv)}
+                          onClick={() => navigate(`/admin/advisors/edit/${adv.id}`)}
                           className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
                           title="Edit advisor"
+                          aria-label={`Edit ${adv.full_name}`}
                         >
                           <BsPencilSquare size={16} className="sm:size-[18]" />
                         </button>
@@ -867,6 +820,7 @@ const AdminAdvisorList = () => {
                           disabled={isDeleting}
                           className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2 disabled:opacity-50"
                           title="Delete advisor"
+                          aria-label={`Delete ${adv.full_name}`}
                         >
                           <BsTrash size={16} className="sm:size-[18]" />
                         </button>
@@ -901,97 +855,7 @@ const AdminAdvisorList = () => {
         </div>
       </div>
 
-      {/* Advisor Details Modal */}
-      {showAdvisorDetails && (
-        <div className="fixed inset-0 z-999 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary dark:bg-primary/20">
-                  <BsPersonCircle size={20} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">Advisor Details</h3>
-                  <p className="truncate text-sm text-gray-500 dark:text-gray-400">{showAdvisorDetails.full_name}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowAdvisorDetails(null)}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:hover:bg-gray-800"
-              >
-                <BsX size={24} />
-              </button>
-            </div>
-            <div className="p-4 space-y-4 sm:p-6 sm:space-y-6">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Full Name</p>
-                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.full_name}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Email</p>
-                  <p className="font-medium text-black dark:text-white break-all">{showAdvisorDetails.email || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Phone</p>
-                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.phone || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Sector</p>
-                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.sector || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">District</p>
-                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.district || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Village</p>
-                  <p className="font-medium text-black dark:text-white">{showAdvisorDetails.village || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Status</p>
-                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${showAdvisorDetails.status !== 'inactive'
-                    ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
-                    : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
-                    }`}>
-                    {showAdvisorDetails.status !== 'inactive' ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-                <div className="sm:col-span-2">
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Joined Date</p>
-                  <p className="font-medium text-black dark:text-white">
-                    {showAdvisorDetails.created_at ? new Date(showAdvisorDetails.created_at).toLocaleString() : 'N/A'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modals */}
-      <AddAdvisorModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={() => {
-          setIsModalOpen(false);
-          fetchAdvisors();
-        }}
-      />
-
-      <UpdateAdvisorModal
-        isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setSelectedAdvisor(null);
-        }}
-        onSuccess={() => {
-          setIsEditModalOpen(false);
-          setSelectedAdvisor(null);
-          fetchAdvisors();
-        }}
-        advisor={selectedAdvisor}
-      />
+      {/* Modals removed; navigation used instead */}
     </div>
   );
 };

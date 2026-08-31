@@ -1,32 +1,10 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
-  BsPeople,
-  BsSearch,
-  BsPlus,
-  BsDownload,
-  BsEye,
-  BsPencil,
-  BsTrash,
-  BsChevronLeft,
-  BsChevronRight,
-  BsFilter,
-  BsGrid,
-  BsList,
-  BsPerson,
-  BsEnvelope,
-  BsTelephone,
-  BsGeoAlt,
-  BsCheckCircle,
-  BsXCircle,
-  BsClock,
-  BsPersonPlus,
-  BsPersonCircle,
-  BsBuildings,
-  BsCalendar3,
-  BsInfoCircle,
-  BsChevronUp,
-  BsChevronDown,
-  BsXLg
+  BsPeople, BsSearch, BsDownload, BsEye, BsPencil, BsTrash,
+  BsChevronLeft, BsChevronRight, BsFilter, BsPerson, BsEnvelope,
+  BsTelephone, BsGeoAlt, BsCheckCircle, BsXCircle, BsClock,
+  BsPersonPlus, BsPersonCircle, BsBuildings, BsCalendar3,
+  BsInfoCircle, BsChevronUp, BsChevronDown, BsXLg
 } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
@@ -68,9 +46,12 @@ const AdminParentList = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [parents, setParents] = useState<Parent[]>([]);
-  const [filteredParents, setFilteredParents] = useState<Parent[]>([]);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showFilters, setShowFilters] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalParents, setTotalParents] = useState(0);
+  const [selectedParents, setSelectedParents] = useState<string[]>([]);
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [showParentDetails, setShowParentDetails] = useState<Parent | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [filters, setFilters] = useState<FilterOptions>({
     status: 'all',
     search: '',
@@ -81,15 +62,8 @@ const AdminParentList = () => {
     village: '',
     dateRange: 'all',
   });
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalParents, setTotalParents] = useState(0);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
-  const [selectedParents, setSelectedParents] = useState<string[]>([]);
-  const [childrenCount, setChildrenCount] = useState<Record<string, number>>({});
-  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [showParentDetails, setShowParentDetails] = useState<Parent | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const itemsPerPage = 10;
+  // ✅ Added back showFilters state
+  const [showFilters, setShowFilters] = useState(false);
 
   const [stats, setStats] = useState({
     total: 0,
@@ -97,82 +71,98 @@ const AdminParentList = () => {
     inactive: 0,
     pending: 0,
     withChildren: 0,
-    noChildren: 0
+    noChildren: 0,
   });
+
+  const itemsPerPage = 10;
+  const channelNameRef = useRef(`parent_changes_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
+
+  // Build query based on filters
+  const buildQuery = useCallback(() => {
+    let query = supabase
+      .from('profiles')
+      .select('*', { count: 'exact' })
+      .eq('role', 'parent');
+
+    if (filters.search.trim()) {
+      const term = `%${filters.search.trim()}%`;
+      query = query.or(
+        `full_name.ilike.${term},email.ilike.${term},phone.ilike.${term},nid.ilike.${term},national_id.ilike.${term}`
+      );
+    }
+
+    if (filters.status !== 'all') {
+      query = query.eq('status', filters.status);
+    }
+
+    if (filters.district) query = query.eq('district', filters.district);
+    if (filters.sector) query = query.eq('sector', filters.sector);
+    if (filters.village) query = query.ilike('village', `%${filters.village}%`);
+
+    if (filters.dateRange !== 'all') {
+      const now = new Date();
+      const cutoff = new Date();
+      switch (filters.dateRange) {
+        case 'week': cutoff.setDate(now.getDate() - 7); break;
+        case 'month': cutoff.setMonth(now.getMonth() - 1); break;
+        case 'year': cutoff.setFullYear(now.getFullYear() - 1); break;
+      }
+      query = query.gte('created_at', cutoff.toISOString());
+    }
+
+    query = query.order(filters.sortBy, { ascending: filters.sortOrder === 'asc' });
+    return query;
+  }, [filters]);
 
   const fetchParents = useCallback(async () => {
     try {
       setLoading(true);
-
-      let query = supabase
-        .from('profiles')
-        .select('*', { count: 'exact' })
-        .eq('role', 'parent');
-
-      if (filters.status !== 'all') {
-        query = query.eq('status', filters.status);
-      }
-
-      if (filters.search) {
-        query = query.or(
-          `full_name.ilike.%${filters.search}%,` +
-          `email.ilike.%${filters.search}%,` +
-          `phone.ilike.%${filters.search}%,` +
-          `nid.ilike.%${filters.search}%`
-        );
-      }
-
-      query = query.order(filters.sortBy, { ascending: filters.sortOrder === 'asc' });
-
+      const query = buildQuery();
       const from = (currentPage - 1) * itemsPerPage;
       const to = from + itemsPerPage - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
+      const { data, error, count } = await query.range(from, to);
 
       if (error) throw error;
 
-      const parentsWithChildren = await Promise.all(
-        (data || []).map(async (parent) => {
-          const { count: childrenCount } = await supabase
-            .from('children')
-            .select('*', { count: 'exact', head: true })
-            .eq('parent_id', parent.id);
+      const parentIds = (data || []).map(p => p.id);
+      let childrenCountMap: Record<string, number> = {};
 
-          return {
-            ...parent,
-            children_count: childrenCount || 0,
-            phone: parent.phone_number || parent.phone || '',
-            nid: parent.national_id || parent.nid || '',
-            village: parent.village || 'N/A',
-            sector: parent.sector || 'N/A',
-            district: parent.district || 'N/A',
-            status: parent.status || 'active',
-          };
-        })
-      );
+      if (parentIds.length > 0) {
+        const { data: childrenData, error: childrenError } = await supabase
+          .from('children')
+          .select('parent_id')
+          .in('parent_id', parentIds);
+
+        if (childrenError) throw childrenError;
+
+        childrenCountMap = (childrenData || []).reduce((acc, child) => {
+          acc[child.parent_id] = (acc[child.parent_id] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+      }
+
+      const parentsWithChildren: Parent[] = (data || []).map(parent => ({
+        ...parent,
+        children_count: childrenCountMap[parent.id] || 0,
+        phone: parent.phone_number || parent.phone || '',
+        nid: parent.national_id || parent.nid || '',
+        village: parent.village || 'N/A',
+        sector: parent.sector || 'N/A',
+        district: parent.district || 'N/A',
+        status: parent.status || 'active',
+      }));
 
       setParents(parentsWithChildren);
-      setFilteredParents(parentsWithChildren);
       setTotalParents(count || 0);
-
-      const countMap: Record<string, number> = {};
-      parentsWithChildren.forEach(p => {
-        countMap[p.id] = p.children_count || 0;
-      });
-      setChildrenCount(countMap);
-
-      await fetchStats();
-
     } catch (error) {
       console.error('Error fetching parents:', error);
       toast.error('Failed to load parents');
     } finally {
       setLoading(false);
     }
-  }, [filters, currentPage]);
+  }, [currentPage, filters, buildQuery]);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const [
         { count: total },
@@ -186,27 +176,30 @@ const AdminParentList = () => {
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'parent').eq('status', 'pending'),
       ]);
 
-      const { data: parents } = await supabase
+      const { data: parentsData, error: parentsError } = await supabase
         .from('profiles')
         .select('id')
         .eq('role', 'parent');
 
+      if (parentsError) throw parentsError;
+
+      const allParentIds = parentsData.map(p => p.id);
       let withChildren = 0;
       let noChildren = 0;
 
-      if (parents) {
-        for (const parent of parents) {
-          const { count } = await supabase
-            .from('children')
-            .select('*', { count: 'exact', head: true })
-            .eq('parent_id', parent.id);
+      if (allParentIds.length > 0) {
+        const { data: childrenData, error: childrenError } = await supabase
+          .from('children')
+          .select('parent_id')
+          .in('parent_id', allParentIds);
 
-          if (count && count > 0) {
-            withChildren++;
-          } else {
-            noChildren++;
-          }
-        }
+        if (childrenError) throw childrenError;
+
+        const parentIdsWithChildren = new Set(childrenData.map(c => c.parent_id));
+        withChildren = parentIdsWithChildren.size;
+        noChildren = allParentIds.length - withChildren;
+      } else {
+        noChildren = 0;
       }
 
       setStats({
@@ -215,30 +208,29 @@ const AdminParentList = () => {
         inactive: inactive || 0,
         pending: pending || 0,
         withChildren,
-        noChildren
+        noChildren,
       });
-
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchParents();
-
     const channel = supabase
-      .channel('parent_changes')
+      .channel(channelNameRef.current)
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'profiles', filter: 'role=eq.parent' },
         () => {
           fetchParents();
-          toast.success('Parent list updated', { icon: '🔄' });
+          fetchStats();
         }
       )
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'children' },
         () => {
           fetchParents();
+          fetchStats();
         }
       )
       .subscribe();
@@ -246,267 +238,27 @@ const AdminParentList = () => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchParents]);
-
-  const filteredData = useMemo(() => {
-    let result = [...parents];
-
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      result = result.filter(parent =>
-        (parent.full_name?.toLowerCase() || '').includes(term) ||
-        (parent.email?.toLowerCase() || '').includes(term) ||
-        (parent.phone?.toLowerCase() || '').includes(term) ||
-        (parent.nid?.toLowerCase() || '').includes(term) ||
-        (parent.village?.toLowerCase() || '').includes(term) ||
-        (parent.sector?.toLowerCase() || '').includes(term) ||
-        (parent.district?.toLowerCase() || '').includes(term)
-      );
-    }
-
-    if (filters.district) {
-      result = result.filter(p => p.district === filters.district);
-    }
-
-    if (filters.sector) {
-      result = result.filter(p => p.sector === filters.sector);
-    }
-
-    if (filters.village) {
-      result = result.filter(p =>
-        (p.village?.toLowerCase() || '').includes(filters.village.toLowerCase())
-      );
-    }
-
-    if (filters.status !== 'all') {
-      result = result.filter(p => p.status === filters.status);
-    }
-
-    if (filters.dateRange !== 'all') {
-      const now = new Date();
-      const cutoff = new Date();
-      switch (filters.dateRange) {
-        case 'week': cutoff.setDate(now.getDate() - 7); break;
-        case 'month': cutoff.setMonth(now.getMonth() - 1); break;
-        case 'year': cutoff.setFullYear(now.getFullYear() - 1); break;
-      }
-      result = result.filter(p => new Date(p.created_at) >= cutoff);
-    }
-
-    return result;
-  }, [parents, searchTerm, filters]);
+  }, [fetchParents, fetchStats]);
 
   useEffect(() => {
-    setFilteredParents(filteredData);
-  }, [filteredData]);
-
-  const handleSearch = (value: string) => {
-    setSearchTerm(value);
-    setCurrentPage(1);
-  };
-
-  const handleStatusFilter = (status: string) => {
-    setFilters(prev => ({ ...prev, status }));
-    setCurrentPage(1);
-  };
+    fetchStats();
+  }, [fetchStats]);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
   };
 
-  const handleExport = async () => {
-    try {
-      toast.loading('Exporting data...');
-
-      const { data } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'parent');
-
-      if (data) {
-        const headers = ['ID', 'Name', 'Email', 'Phone', 'Village', 'Status', 'Children', 'Created At'];
-        const csvData = data.map(p => [
-          p.id,
-          p.full_name,
-          p.email || '',
-          p.phone || '',
-          p.village || '',
-          p.status || 'active',
-          childrenCount[p.id] || 0,
-          new Date(p.created_at).toLocaleDateString()
-        ]);
-
-        const csv = [headers.join(','), ...csvData.map(row => row.join(','))].join('\n');
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `parents_${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-
-        toast.dismiss();
-        toast.success('Export completed!');
-      }
-    } catch (error) {
-      console.error('Error exporting:', error);
-      toast.dismiss();
-      toast.error('Failed to export data');
-    }
+  const handleSearch = (value: string) => {
+    setFilters(prev => ({ ...prev, search: value }));
+    setCurrentPage(1);
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    const childCount = childrenCount[id] || 0;
-    const message = childCount > 0
-      ? `Parent "${name}" has ${childCount} child record(s). Deleting will also remove all associated child records. Are you sure?`
-      : `Are you sure you want to delete parent "${name}"?`;
-
-    if (!window.confirm(message)) return;
-
-    try {
-      setIsDeleting(true);
-      const toastId = toast.loading(`Deleting parent "${name}"...`);
-
-      if (childCount > 0) {
-        const { error: childrenError } = await supabase
-          .from('children')
-          .delete()
-          .eq('parent_id', id);
-
-        if (childrenError) throw childrenError;
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      setParents(prev => prev.filter(p => p.id !== id));
-      setFilteredParents(prev => prev.filter(p => p.id !== id));
-
-      const newCount = { ...childrenCount };
-      delete newCount[id];
-      setChildrenCount(newCount);
-
-      setSelectedParents(prev => prev.filter(pid => pid !== id));
-
-      toast.success(`Parent "${name}" deleted successfully`, { id: toastId });
-
-      await fetchStats();
-
-      setTimeout(() => {
-        fetchParents();
-      }, 500);
-
-    } catch (error: any) {
-      console.error('Delete error:', error);
-      toast.error(`Error deleting parent: ${error.message || 'Unknown error'}`);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const handleEdit = (parent: Parent) => {
-    if (!parent || !parent.id) {
-      toast.error('Invalid parent data');
-      return;
-    }
-    navigate(`/admin/parents/edit/${parent.id}`);
-  };
-
-  const handleBulkDelete = async () => {
-    if (selectedParents.length === 0) {
-      toast.error('No parents selected');
-      return;
-    }
-
-    const totalChildren = selectedParents.reduce((sum, id) => sum + (childrenCount[id] || 0), 0);
-    const message = totalChildren > 0
-      ? `Selected parents have ${totalChildren} child record(s). Deleting will also remove all associated child records. Are you sure?`
-      : `Are you sure you want to delete ${selectedParents.length} parent(s)?`;
-
-    if (!window.confirm(message)) return;
-
-    try {
-      setIsDeleting(true);
-      const toastId = toast.loading(`Deleting ${selectedParents.length} parent(s)...`);
-
-      if (totalChildren > 0) {
-        const { error: childrenError } = await supabase
-          .from('children')
-          .delete()
-          .in('parent_id', selectedParents);
-
-        if (childrenError) throw childrenError;
-      }
-
-      const { error } = await supabase
-        .from('profiles')
-        .delete()
-        .in('id', selectedParents);
-
-      if (error) throw error;
-
-      setParents(prev => prev.filter(p => !selectedParents.includes(p.id)));
-      setFilteredParents(prev => prev.filter(p => !selectedParents.includes(p.id)));
-
-      const newCount = { ...childrenCount };
-      selectedParents.forEach(id => delete newCount[id]);
-      setChildrenCount(newCount);
-
-      toast.success(`${selectedParents.length} parent(s) deleted successfully`, { id: toastId });
-      setSelectedParents([]);
-
-      await fetchStats();
-
-      setTimeout(() => {
-        fetchParents();
-      }, 500);
-
-    } catch (error: any) {
-      console.error('Bulk delete error:', error);
-      toast.error(`Error deleting parents: ${error.message || 'Unknown error'}`);
-    } finally {
-      setIsDeleting(false);
-    }
-  };
-
-  const handleViewDetails = (parent: Parent) => {
-    setShowParentDetails(parent);
-  };
-
-  const handleSelectAll = () => {
-    if (selectedParents.length === filteredParents.length) {
-      setSelectedParents([]);
-    } else {
-      setSelectedParents(filteredParents.map(p => p.id));
-    }
-  };
-
-  const handleSelect = (id: string) => {
-    setSelectedParents(prev =>
-      prev.includes(id)
-        ? prev.filter(pid => pid !== id)
-        : [...prev, id]
-    );
-  };
-
-  const toggleRow = (id: string) => {
-    setExpandedRows(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(id)) {
-        newSet.delete(id);
-      } else {
-        newSet.add(id);
-      }
-      return newSet;
-    });
+  const updateFilter = (key: keyof FilterOptions, value: any) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setCurrentPage(1);
   };
 
   const clearFilters = () => {
-    setSearchTerm('');
     setFilters({
       status: 'all',
       search: '',
@@ -518,29 +270,173 @@ const AdminParentList = () => {
       dateRange: 'all',
     });
     setSelectedParents([]);
-    setShowFilters(false);
+    setShowFilters(false); // ✅ Hide filters panel after clearing
   };
 
-  const hasActiveFilters = filters.district || filters.sector || filters.village ||
-    filters.status !== 'all' || filters.dateRange !== 'all' || searchTerm;
+  const handleDelete = async (id: string, name: string) => {
+    const childCount = parents.find(p => p.id === id)?.children_count || 0;
+    const confirmMsg = childCount > 0
+      ? `Parent "${name}" has ${childCount} child record(s). Deleting will also remove all associated child records. Are you sure?`
+      : `Are you sure you want to delete parent "${name}"?`;
 
-  const uniqueDistricts = useMemo(() =>
-    [...new Set(parents.map(p => p.district).filter(Boolean))].sort(),
-    [parents]
-  );
+    if (!window.confirm(confirmMsg)) return;
 
-  const uniqueSectors = useMemo(() =>
-    [...new Set(parents.map(p => p.sector).filter(Boolean))].sort(),
-    [parents]
-  );
+    try {
+      setIsDeleting(true);
+      const toastId = toast.loading(`Deleting parent "${name}"...`);
+
+      if (childCount > 0) {
+        const { error: childrenError } = await supabase
+          .from('children')
+          .delete()
+          .eq('parent_id', id);
+        if (childrenError) throw childrenError;
+      }
+
+      const { error } = await supabase.from('profiles').delete().eq('id', id);
+      if (error) throw error;
+
+      toast.success(`Parent "${name}" deleted successfully`, { id: toastId });
+      await fetchParents();
+      await fetchStats();
+    } catch (error: any) {
+      toast.error(`Error deleting parent: ${error.message}`, { id: toast.loading('Deleting...') });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedParents.length === 0) {
+      toast.error('No parents selected');
+      return;
+    }
+
+    const totalChildren = selectedParents.reduce((sum, id) => {
+      const parent = parents.find(p => p.id === id);
+      return sum + (parent?.children_count || 0);
+    }, 0);
+
+    const confirmMsg = totalChildren > 0
+      ? `Selected parents have ${totalChildren} child record(s). Deleting will also remove all associated child records. Are you sure?`
+      : `Are you sure you want to delete ${selectedParents.length} parent(s)?`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      setIsDeleting(true);
+      const toastId = toast.loading(`Deleting ${selectedParents.length} parent(s)...`);
+
+      if (totalChildren > 0) {
+        const { error: childrenError } = await supabase
+          .from('children')
+          .delete()
+          .in('parent_id', selectedParents);
+        if (childrenError) throw childrenError;
+      }
+
+      const { error } = await supabase.from('profiles').delete().in('id', selectedParents);
+      if (error) throw error;
+
+      toast.success(`${selectedParents.length} parent(s) deleted successfully`, { id: toastId });
+      setSelectedParents([]);
+      await fetchParents();
+      await fetchStats();
+    } catch (error: any) {
+      toast.error(`Error deleting parents: ${error.message}`, { id: toast.loading('Deleting...') });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleExport = async () => {
+    try {
+      toast.loading('Exporting data...');
+
+      const { data, error } = await buildQuery();
+
+      if (error) throw error;
+      if (!data) return;
+
+      const parentIds = data.map(p => p.id);
+      let childrenCountMap: Record<string, number> = {};
+      if (parentIds.length > 0) {
+        const { data: childrenData, error: childrenError } = await supabase
+          .from('children')
+          .select('parent_id')
+          .in('parent_id', parentIds);
+
+        if (childrenError) throw childrenError;
+
+        childrenCountMap = (childrenData || []).reduce((acc, child) => {
+          acc[child.parent_id] = (acc[child.parent_id] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+      }
+
+      const headers = ['ID', 'Name', 'Email', 'Phone', 'Village', 'Sector', 'District', 'Status', 'Children', 'Created At'];
+      const rows = data.map(p => [
+        p.id,
+        p.full_name || '',
+        p.email || '',
+        p.phone || '',
+        p.village || '',
+        p.sector || '',
+        p.district || '',
+        p.status || 'active',
+        childrenCountMap[p.id] || 0,
+        p.created_at ? new Date(p.created_at).toLocaleDateString() : '',
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `parents_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+
+      toast.dismiss();
+      toast.success('Export completed!');
+    } catch (error) {
+      console.error('Error exporting:', error);
+      toast.dismiss();
+      toast.error('Failed to export data');
+    }
+  };
+
+  const toggleRow = (id: string) => {
+    setExpandedRows(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) newSet.delete(id);
+      else newSet.add(id);
+      return newSet;
+    });
+  };
+
+  const handleSelectAll = () => {
+    if (selectedParents.length === parents.length) {
+      setSelectedParents([]);
+    } else {
+      setSelectedParents(parents.map(p => p.id));
+    }
+  };
+
+  const handleSelect = (id: string) => {
+    setSelectedParents(prev =>
+      prev.includes(id) ? prev.filter(pid => pid !== id) : [...prev, id]
+    );
+  };
 
   const totalPages = Math.ceil(totalParents / itemsPerPage);
+  const hasActiveFilters = filters.status !== 'all' || filters.search || filters.district || filters.sector || filters.village || filters.dateRange !== 'all';
 
   const statCards = [
     { label: 'Total', value: stats.total, icon: BsPeople, color: 'blue' },
     { label: 'Active', value: stats.active, icon: BsCheckCircle, color: 'green' },
     { label: 'Inactive', value: stats.inactive, icon: BsXCircle, color: 'red' },
-    { label: 'New This Month', value: stats.pending, icon: BsClock, color: 'purple' },
+    { label: 'Pending', value: stats.pending, icon: BsClock, color: 'purple' },
     { label: 'With Children', value: stats.withChildren, icon: BsPersonCircle, color: 'indigo' },
     { label: 'No Children', value: stats.noChildren, icon: BsPerson, color: 'gray' },
   ];
@@ -559,6 +455,7 @@ const AdminParentList = () => {
 
   return (
     <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
+      {/* Header */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Parents</h2>
@@ -585,6 +482,7 @@ const AdminParentList = () => {
         </div>
       </div>
 
+      {/* Stats Cards */}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {statCards.map((stat, index) => {
           const colors = getColorClasses(stat.color);
@@ -605,6 +503,7 @@ const AdminParentList = () => {
         })}
       </div>
 
+      {/* Search and Filters */}
       <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
@@ -615,7 +514,7 @@ const AdminParentList = () => {
               type="text"
               placeholder="Search by name, NID, phone..."
               className="w-full rounded-lg border border-stroke bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:py-2.5 sm:pl-11 sm:pr-4"
-              value={searchTerm}
+              value={filters.search}
               onChange={(e) => handleSearch(e.target.value)}
             />
           </div>
@@ -662,10 +561,12 @@ const AdminParentList = () => {
               <select
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5"
                 value={filters.district}
-                onChange={(e) => setFilters(prev => ({ ...prev, district: e.target.value }))}
+                onChange={(e) => updateFilter('district', e.target.value)}
               >
                 <option value="">All Districts</option>
-                {uniqueDistricts.map(d => <option key={d} value={d}>{d}</option>)}
+                <option value="Kicukiro">Kicukiro</option>
+                <option value="Gasabo">Gasabo</option>
+                <option value="Nyarugenge">Nyarugenge</option>
               </select>
             </div>
             <div>
@@ -673,10 +574,9 @@ const AdminParentList = () => {
               <select
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5"
                 value={filters.sector}
-                onChange={(e) => setFilters(prev => ({ ...prev, sector: e.target.value }))}
+                onChange={(e) => updateFilter('sector', e.target.value)}
               >
                 <option value="">All Sectors</option>
-                {uniqueSectors.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
             <div>
@@ -686,7 +586,7 @@ const AdminParentList = () => {
                 placeholder="Search village..."
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:px-4 sm:py-2.5"
                 value={filters.village}
-                onChange={(e) => setFilters(prev => ({ ...prev, village: e.target.value }))}
+                onChange={(e) => updateFilter('village', e.target.value)}
               />
             </div>
             <div>
@@ -694,7 +594,7 @@ const AdminParentList = () => {
               <select
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5"
                 value={filters.status}
-                onChange={(e) => setFilters(prev => ({ ...prev, status: e.target.value }))}
+                onChange={(e) => updateFilter('status', e.target.value)}
               >
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
@@ -707,7 +607,7 @@ const AdminParentList = () => {
               <select
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5"
                 value={filters.dateRange}
-                onChange={(e) => setFilters(prev => ({ ...prev, dateRange: e.target.value as FilterOptions['dateRange'] }))}
+                onChange={(e) => updateFilter('dateRange', e.target.value)}
               >
                 <option value="all">All Time</option>
                 <option value="week">Last 7 Days</option>
@@ -719,11 +619,13 @@ const AdminParentList = () => {
         )}
       </div>
 
+      {/* Results count */}
       <div className="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">
-        <span>Showing {filteredParents.length} of {parents.length} parents</span>
+        <span>Showing {parents.length} of {totalParents} parents</span>
         {loading && <span>Loading...</span>}
       </div>
 
+      {/* Mobile card view */}
       <div className="space-y-2 sm:hidden">
         {loading && parents.length === 0 ? (
           Array.from({ length: 3 }).map((_, i) => (
@@ -737,16 +639,14 @@ const AdminParentList = () => {
               </div>
             </div>
           ))
-        ) : filteredParents.length === 0 ? (
+        ) : parents.length === 0 ? (
           <div className="rounded-lg border border-stroke bg-white p-6 text-center dark:border-strokedark dark:bg-boxdark">
             <BsInfoCircle className="mx-auto text-2xl text-gray-300 dark:text-gray-600" />
             <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-400">No parents found</p>
           </div>
         ) : (
-          filteredParents.map((parent) => {
-            const childCount = childrenCount[parent.id] || 0;
+          parents.map((parent) => {
             const isExpanded = expandedRows.has(parent.id);
-
             return (
               <div key={parent.id} className="rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark overflow-hidden">
                 <div className="flex items-start gap-2">
@@ -765,6 +665,8 @@ const AdminParentList = () => {
                   <button
                     onClick={() => toggleRow(parent.id)}
                     className="mt-0.5 rounded-lg p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-boxdark-2"
+                    aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                    aria-expanded={isExpanded}
                   >
                     {isExpanded ? <BsChevronUp size={14} /> : <BsChevronDown size={14} />}
                   </button>
@@ -788,11 +690,11 @@ const AdminParentList = () => {
                     </span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-bold ${childCount > 0
+                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-bold ${parent.children_count > 0
                       ? 'bg-primary/10 text-primary'
                       : 'bg-gray-100 text-gray-400 dark:bg-gray-800'
                       }`}>
-                      {childCount} {childCount === 1 ? 'child' : 'children'}
+                      {parent.children_count} {parent.children_count === 1 ? 'child' : 'children'}
                     </span>
                   </div>
                 </div>
@@ -817,13 +719,13 @@ const AdminParentList = () => {
                     </p>
                     <div className="flex gap-1.5 pt-1.5">
                       <button
-                        onClick={() => handleViewDetails(parent)}
+                        onClick={() => setShowParentDetails(parent)}
                         className="flex-1 rounded-lg bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
                       >
                         View
                       </button>
                       <button
-                        onClick={() => handleEdit(parent)}
+                        onClick={() => navigate(`/admin/parents/edit/${parent.id}`)}
                         className="flex-1 rounded-lg border border-stroke py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
                       >
                         Edit
@@ -844,6 +746,7 @@ const AdminParentList = () => {
         )}
       </div>
 
+      {/* Desktop table */}
       <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full table-auto">
@@ -852,9 +755,10 @@ const AdminParentList = () => {
                 <th className="py-3 px-4">
                   <input
                     type="checkbox"
-                    checked={selectedParents.length === filteredParents.length && filteredParents.length > 0}
+                    checked={selectedParents.length === parents.length && parents.length > 0}
                     onChange={handleSelectAll}
                     className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
+                    aria-label="Select all parents"
                   />
                 </th>
                 <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Parent</th>
@@ -878,131 +782,133 @@ const AdminParentList = () => {
                     <td className="py-3 px-4"><div className="ml-auto h-10 w-10 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
                   </tr>
                 ))
-              ) : filteredParents.length === 0 ? (
+              ) : parents.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <BsInfoCircle className="text-4xl text-gray-300 dark:text-gray-600" />
                       <p className="font-medium text-gray-500 dark:text-gray-400">No parents found</p>
                       <p className="text-sm text-gray-400 dark:text-gray-500">
-                        {searchTerm || hasActiveFilters ? 'Try adjusting your search or filters' : 'Click "Add Parent" to register a parent'}
+                        {hasActiveFilters ? 'Try adjusting your search or filters' : 'Click "Add Parent" to register a parent'}
                       </p>
                     </div>
                   </td>
                 </tr>
               ) : (
-                filteredParents.map((parent) => {
-                  const childCount = childrenCount[parent.id] || 0;
-                  return (
-                    <tr key={parent.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors group">
-                      <td className="py-3 px-4">
-                        <input
-                          type="checkbox"
-                          checked={selectedParents.includes(parent.id)}
-                          onChange={() => handleSelect(parent.id)}
-                          className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
-                        />
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
-                            <BsPersonCircle size={22} />
-                          </div>
-                          <div className="min-w-0">
-                            <h5 className="truncate font-bold text-black dark:text-white group-hover:text-primary transition-colors">
-                              {parent.full_name || 'Unknown'}
-                            </h5>
-                            <div className="flex items-center gap-1">
-                              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-gray-400 dark:bg-white/5 dark:text-gray-500">ID</span>
-                              <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
-                                {parent.nid || parent.national_id || 'Not Provided'}
-                              </span>
-                            </div>
+                parents.map((parent) => (
+                  <tr key={parent.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors group">
+                    <td className="py-3 px-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedParents.includes(parent.id)}
+                        onChange={() => handleSelect(parent.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark"
+                        aria-label={`Select ${parent.full_name || 'parent'}`}
+                      />
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
+                          <BsPersonCircle size={22} />
+                        </div>
+                        <div className="min-w-0">
+                          <h5 className="truncate font-bold text-black dark:text-white group-hover:text-primary transition-colors">
+                            {parent.full_name || 'Unknown'}
+                          </h5>
+                          <div className="flex items-center gap-1">
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-gray-400 dark:bg-white/5 dark:text-gray-500">ID</span>
+                            <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
+                              {parent.nid || parent.national_id || 'Not Provided'}
+                            </span>
                           </div>
                         </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col gap-0.5">
-                          <p className="flex items-center gap-1.5 text-sm font-medium text-black dark:text-white">
-                            <BsGeoAlt className="text-primary shrink-0" size={14} />
-                            <span className="truncate">{parent.village || 'N/A'}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-0.5">
+                        <p className="flex items-center gap-1.5 text-sm font-medium text-black dark:text-white">
+                          <BsGeoAlt className="text-primary shrink-0" size={14} />
+                          <span className="truncate">{parent.village || 'N/A'}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                          <BsBuildings className="shrink-0" size={12} />
+                          <span className="truncate">{parent.sector || 'N/A'} {parent.district ? `• ${parent.district}` : ''}</span>
+                        </p>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-0.5">
+                        {parent.phone && (
+                          <p className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                            <BsTelephone className="shrink-0 text-primary/70" size={14} />
+                            <span className="truncate">{parent.phone}</span>
                           </p>
-                          <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
-                            <BsBuildings className="shrink-0" size={12} />
-                            <span className="truncate">{parent.sector || 'N/A'} {parent.district ? `• ${parent.district}` : ''}</span>
+                        )}
+                        {parent.email && (
+                          <p className="flex items-center gap-1.5 truncate text-xs text-gray-400 dark:text-gray-500">
+                            <BsEnvelope className="shrink-0" size={12} />
+                            <span className="truncate max-w-[120px]">{parent.email}</span>
                           </p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex flex-col gap-0.5">
-                          {parent.phone && (
-                            <p className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
-                              <BsTelephone className="shrink-0 text-primary/70" size={14} />
-                              <span className="truncate">{parent.phone}</span>
-                            </p>
-                          )}
-                          {parent.email && (
-                            <p className="flex items-center gap-1.5 truncate text-xs text-gray-400 dark:text-gray-500">
-                              <BsEnvelope className="shrink-0" size={12} />
-                              <span className="truncate max-w-[120px]">{parent.email}</span>
-                            </p>
-                          )}
-                          {!parent.phone && !parent.email && (
-                            <span className="text-xs text-gray-400 dark:text-gray-500">No contact</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center justify-center rounded-full border px-3 py-1 text-xs font-bold ${childCount > 0
-                          ? 'border-primary/20 bg-primary/10 text-primary'
-                          : 'border-gray-200 bg-gray-100 text-gray-400 dark:border-gray-700 dark:bg-gray-800'
-                          }`}>
-                          {childCount} {childCount === 1 ? 'child' : 'children'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${parent.status !== 'inactive'
-                          ? 'border-green-200 bg-green-100 text-green-600 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400'
-                          : 'border-red-200 bg-red-100 text-red-600 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-400'
-                          }`}>
-                          {parent.status !== 'inactive' ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => handleViewDetails(parent)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
-                            title="View details"
-                          >
-                            <BsEye size={16} className="sm:size-[18]" />
-                          </button>
-                          <button
-                            onClick={() => handleEdit(parent)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
-                            title="Edit parent"
-                          >
-                            <BsPencil size={16} className="sm:size-[18]" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(parent.id, parent.full_name || 'Unknown')}
-                            disabled={isDeleting}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2 disabled:opacity-50"
-                            title="Delete parent"
-                          >
-                            <BsTrash size={16} className="sm:size-[18]" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
+                        )}
+                        {!parent.phone && !parent.email && (
+                          <span className="text-xs text-gray-400 dark:text-gray-500">No contact</span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className={`inline-flex items-center justify-center rounded-full border px-3 py-1 text-xs font-bold ${parent.children_count > 0
+                        ? 'border-primary/20 bg-primary/10 text-primary'
+                        : 'border-gray-200 bg-gray-100 text-gray-400 dark:border-gray-700 dark:bg-gray-800'
+                        }`}>
+                        {parent.children_count} {parent.children_count === 1 ? 'child' : 'children'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${parent.status !== 'inactive'
+                        ? 'border-green-200 bg-green-100 text-green-600 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400'
+                        : 'border-red-200 bg-red-100 text-red-600 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-400'
+                        }`}>
+                        {parent.status !== 'inactive' ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => setShowParentDetails(parent)}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
+                          title="View details"
+                          aria-label={`View details of ${parent.full_name || 'parent'}`}
+                        >
+                          <BsEye size={16} className="sm:size-[18]" />
+                        </button>
+                        <button
+                          onClick={() => navigate(`/admin/parents/edit/${parent.id}`)}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
+                          title="Edit parent"
+                          aria-label={`Edit ${parent.full_name || 'parent'}`}
+                        >
+                          <BsPencil size={16} className="sm:size-[18]" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(parent.id, parent.full_name || 'Unknown')}
+                          disabled={isDeleting}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2 disabled:opacity-50"
+                          title="Delete parent"
+                          aria-label={`Delete ${parent.full_name || 'parent'}`}
+                        >
+                          <BsTrash size={16} className="sm:size-[18]" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Pagination */}
       {totalPages > 1 && (
         <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
           <p className="text-sm text-gray-500 dark:text-gray-400">
@@ -1014,6 +920,7 @@ const AdminParentList = () => {
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
               className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
+              aria-label="Previous page"
             >
               <BsChevronLeft size={16} />
             </button>
@@ -1045,6 +952,7 @@ const AdminParentList = () => {
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
               className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
+              aria-label="Next page"
             >
               <BsChevronRight size={16} />
             </button>
@@ -1052,6 +960,7 @@ const AdminParentList = () => {
         </div>
       )}
 
+      {/* Parent Details Modal */}
       {showParentDetails && (
         <div className="fixed inset-0 z-999 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
@@ -1068,6 +977,7 @@ const AdminParentList = () => {
               <button
                 onClick={() => setShowParentDetails(null)}
                 className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:hover:bg-gray-800"
+                aria-label="Close details"
               >
                 <BsXLg size={16} />
               </button>
