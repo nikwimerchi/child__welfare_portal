@@ -50,7 +50,6 @@ const AdminParentList = () => {
   const [totalParents, setTotalParents] = useState(0);
   const [selectedParents, setSelectedParents] = useState<string[]>([]);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-  const [showParentDetails, setShowParentDetails] = useState<Parent | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [filters, setFilters] = useState<FilterOptions>({
     status: 'all',
@@ -62,7 +61,6 @@ const AdminParentList = () => {
     village: '',
     dateRange: 'all',
   });
-  // ✅ Added back showFilters state
   const [showFilters, setShowFilters] = useState(false);
 
   const [stats, setStats] = useState({
@@ -270,7 +268,7 @@ const AdminParentList = () => {
       dateRange: 'all',
     });
     setSelectedParents([]);
-    setShowFilters(false); // ✅ Hide filters panel after clearing
+    setShowFilters(false);
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -719,8 +717,8 @@ const AdminParentList = () => {
                     </p>
                     <div className="flex gap-1.5 pt-1.5">
                       <button
-                        onClick={() => setShowParentDetails(parent)}
-                        className="flex-1 rounded-lg bg-primary/10 py-1.5 text-xs font-medium text-primary hover:bg-primary/20 transition-colors"
+                        onClick={() => navigate(`/admin/parents/view/${parent.id}`)}
+                        className="flex-1 rounded-lg bg-blue-500/10 py-1.5 text-xs font-medium text-blue-500 hover:bg-blue-500/20 transition-colors"
                       >
                         View
                       </button>
@@ -874,8 +872,8 @@ const AdminParentList = () => {
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
-                          onClick={() => setShowParentDetails(parent)}
-                          className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
+                          onClick={() => navigate(`/admin/parents/view/${parent.id}`)}
+                          className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all dark:hover:bg-blue-500/20 sm:p-2"
                           title="View details"
                           aria-label={`View details of ${parent.full_name || 'parent'}`}
                         >
@@ -956,73 +954,6 @@ const AdminParentList = () => {
             >
               <BsChevronRight size={16} />
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Parent Details Modal */}
-      {showParentDetails && (
-        <div className="fixed inset-0 z-999 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <BsPersonCircle size={20} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">Parent Details</h3>
-                  <p className="truncate text-sm text-gray-500 dark:text-gray-400">{showParentDetails.full_name || 'Unknown'}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowParentDetails(null)}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:hover:bg-gray-800"
-                aria-label="Close details"
-              >
-                <BsXLg size={16} />
-              </button>
-            </div>
-            <div className="p-4 space-y-4 sm:p-6 sm:space-y-6">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Full Name</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.full_name || 'Unknown'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">National ID</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.nid || showParentDetails.national_id || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Email</p>
-                  <p className="font-medium text-black dark:text-white break-all">{showParentDetails.email || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Phone</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.phone || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Village</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.village || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Sector</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.sector || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">District</p>
-                  <p className="font-medium text-black dark:text-white">{showParentDetails.district || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">Status</p>
-                  <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${showParentDetails.status !== 'inactive'
-                    ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
-                    : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
-                    }`}>
-                    {showParentDetails.status !== 'inactive' ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       )}

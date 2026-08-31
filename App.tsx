@@ -9,15 +9,20 @@ import { Toaster } from 'react-hot-toast';
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
-import AdminParentEdit from './pages/admin/AdminParentEdit';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
 import MeasurementsPage from './pages/admin/MeasurementsPage';
-// NEW: Advisor Pages
+
+// Advisor Pages (add, edit, view)
 import AddAdvisorPage from './pages/admin/AddAdvisorPage';
 import EditAdvisorPage from './pages/admin/EditAdvisorPage';
 import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
 
-// Advisor Pages
+// Parent Pages (add, edit, view)
+import AddParentPage from './pages/admin/AddParentPage';
+import EditParentPage from './pages/admin/EditParentPage';  // new edit page
+import ViewParentPage from './pages/admin/ViewParentPage';
+
+// Advisor Dashboard
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
 
 // Parent Pages
@@ -134,13 +139,19 @@ function AppContent() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdminDashboardHome />} />
+
+          {/* Advisors */}
           <Route path="advisors" element={<AdminAdvisorList />} />
-          {/* NEW: Advisor sub-pages */}
           <Route path="advisors/add" element={<AddAdvisorPage />} />
           <Route path="advisors/edit/:id" element={<EditAdvisorPage />} />
           <Route path="advisors/view/:id" element={<ViewAdvisorPage />} />
+
+          {/* Parents */}
           <Route path="parents" element={<AdminParentList />} />
-          <Route path="parents/edit/:id" element={<AdminParentEdit />} />
+          <Route path="parents/add" element={<AddParentPage />} />
+          <Route path="parents/edit/:id" element={<EditParentPage />} />
+          <Route path="parents/view/:id" element={<ViewParentPage />} />
+
           <Route path="children" element={<AdminChildRecords />} />
           <Route path="measurements" element={<MeasurementsPage />} />
           <Route path="profile" element={<Profile />} />
