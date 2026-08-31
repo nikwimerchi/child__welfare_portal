@@ -1,5 +1,6 @@
 /* src/pages/admin/AdminChildRecords.tsx */
 import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../utils/supabaseClient';
 import {
   BsSearch,
@@ -19,7 +20,6 @@ import {
   BsGeoAlt,
   BsEnvelope,
   BsPhone,
-  BsX,
   BsCheckCircle,
   BsExclamationCircle,
   BsClock,
@@ -28,8 +28,6 @@ import {
   BsArrowRepeat
 } from 'react-icons/bs';
 import { toast } from 'react-hot-toast';
-import AddChildModal from '../../src/components/Modals/AddChildModal';
-import UpdateChildModal from '../../src/components/Modals/UpdateChildModal';
 import { ChildWithDetails } from '../../src/types';
 
 interface FilterOptions {
@@ -52,12 +50,10 @@ interface ChildStats {
 }
 
 const AdminChildRecords = () => {
+  const navigate = useNavigate();
   const [children, setChildren] = useState<ChildWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [selectedChild, setSelectedChild] = useState<ChildWithDetails | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState<FilterOptions>({
     gender: '',
@@ -70,7 +66,6 @@ const AdminChildRecords = () => {
   });
   const [selectedChildren, setSelectedChildren] = useState<string[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [showChildDetails, setShowChildDetails] = useState<ChildWithDetails | null>(null);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
   const [stats, setStats] = useState<ChildStats>({
     total: 0,
@@ -141,7 +136,6 @@ const AdminChildRecords = () => {
           duration: 5000,
         });
       }
-
     } catch (error: any) {
       console.error('Error fetching child records:', error);
       toast.error('Failed to load children records: ' + error.message);
@@ -247,18 +241,16 @@ const AdminChildRecords = () => {
 
   const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to delete child "${name}"?`)) {
+      const toastId = toast.loading(`Deleting child "${name}"...`);
       try {
         await supabase.from('measurements').delete().eq('child_id', id);
-
         const { error } = await supabase.from('children').delete().eq('id', id);
-
         if (error) throw error;
-
         setChildren(prev => prev.filter(child => child.id !== id));
-        toast.success(`Child "${name}" deleted successfully`);
+        toast.success(`Child "${name}" deleted successfully`, { id: toastId });
       } catch (error: any) {
         console.error('Delete error:', error);
-        toast.error('Error deleting child: ' + error.message);
+        toast.error('Error deleting child: ' + error.message, { id: toastId });
       }
     }
   };
@@ -271,32 +263,21 @@ const AdminChildRecords = () => {
 
     if (window.confirm(`Are you sure you want to delete ${selectedChildren.length} child record(s)?`)) {
       setIsDeleting(true);
+      const toastId = toast.loading(`Deleting ${selectedChildren.length} children...`);
       try {
         await supabase.from('measurements').delete().in('child_id', selectedChildren);
-
         const { error } = await supabase.from('children').delete().in('id', selectedChildren);
-
         if (error) throw error;
-
         setChildren(prev => prev.filter(child => !selectedChildren.includes(child.id)));
         setSelectedChildren([]);
-        toast.success(`${selectedChildren.length} child record(s) deleted successfully`);
+        toast.success(`${selectedChildren.length} child record(s) deleted successfully`, { id: toastId });
       } catch (error: any) {
         console.error('Bulk delete error:', error);
-        toast.error('Error deleting children: ' + error.message);
+        toast.error('Error deleting children: ' + error.message, { id: toastId });
       } finally {
         setIsDeleting(false);
       }
     }
-  };
-
-  const handleEdit = (child: ChildWithDetails) => {
-    setSelectedChild(child);
-    setIsEditModalOpen(true);
-  };
-
-  const handleViewDetails = (child: ChildWithDetails) => {
-    setShowChildDetails(child);
   };
 
   const handleSelectAll = () => {
@@ -442,6 +423,7 @@ const AdminChildRecords = () => {
       ageGroup: '',
     });
     setSelectedChildren([]);
+    setShowFilters(false);
   };
 
   const hasActiveFilters = filters.gender || filters.district || filters.sector ||
@@ -517,7 +499,7 @@ const AdminChildRecords = () => {
             <span className="hidden sm:inline">Export</span>
           </button>
           <button
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => navigate('/admin/children/add')}
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
             <BsPersonPlus size={16} className="sm:size-[20]" />
@@ -527,7 +509,7 @@ const AdminChildRecords = () => {
         </div>
       </div>
 
-      {/* Stats Cards - Dark Mode Support */}
+      {/* Stats Cards */}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {statCards.map((stat, index) => {
           const colors = getColorClasses(stat.color);
@@ -548,7 +530,7 @@ const AdminChildRecords = () => {
         })}
       </div>
 
-      {/* Search and Filters - Dark Mode Support */}
+      {/* Search and Filters */}
       <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
@@ -696,7 +678,7 @@ const AdminChildRecords = () => {
         {loading && <span>Loading...</span>}
       </div>
 
-      {/* Table - Desktop with Dark Mode Support */}
+      {/* Desktop Table */}
       <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full table-auto">
@@ -735,7 +717,7 @@ const AdminChildRecords = () => {
                       <p className="text-sm text-gray-400 dark:text-gray-500">
                         {searchTerm || hasActiveFilters ?
                           'Try adjusting your search or filters' :
-                          'Click "Register Child" to get started'}
+                          'Click "Add New" to register a child'}
                       </p>
                     </div>
                   </td>
@@ -766,8 +748,9 @@ const AdminChildRecords = () => {
                                 {child.first_name} {child.middle_name || ''} {child.last_name || ''}
                               </p>
                               <button
-                                onClick={() => handleViewDetails(child)}
+                                onClick={() => navigate(`/admin/children/view/${child.id}`)}
                                 className="text-gray-400 hover:text-primary transition-colors"
+                                title="View details"
                               >
                                 <BsEye size={14} />
                               </button>
@@ -818,7 +801,14 @@ const AdminChildRecords = () => {
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
-                            onClick={() => handleEdit(child)}
+                            onClick={() => navigate(`/admin/children/view/${child.id}`)}
+                            className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all dark:hover:bg-blue-500/20 sm:p-2"
+                            title="View details"
+                          >
+                            <BsEye size={16} className="sm:size-[18]" />
+                          </button>
+                          <button
+                            onClick={() => navigate(`/admin/children/edit/${child.id}`)}
                             className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
                             title="Edit child"
                           >
@@ -832,9 +822,7 @@ const AdminChildRecords = () => {
                             <BsTrash size={16} className="sm:size-[18]" />
                           </button>
                           <button
-                            onClick={() => {
-                              window.location.href = `/admin/measurements?child=${child.id}`;
-                            }}
+                            onClick={() => navigate(`/admin/measurements?child=${child.id}`)}
                             className="flex items-center gap-1 text-sm font-bold text-primary hover:underline"
                           >
                             History <BsArrowRight />
@@ -850,7 +838,7 @@ const AdminChildRecords = () => {
         </div>
       </div>
 
-      {/* Mobile Card View - Dark Mode Support */}
+      {/* Mobile Card View */}
       <div className="space-y-3 sm:hidden">
         {loading && children.length === 0 ? (
           Array.from({ length: 3 }).map((_, i) => (
@@ -925,14 +913,14 @@ const AdminChildRecords = () => {
                     )}
                     <div className="flex gap-2 pt-2">
                       <button
-                        onClick={() => handleViewDetails(child)}
-                        className="flex-1 rounded-lg bg-primary/10 py-2 text-sm font-medium text-primary hover:bg-primary/20 transition-colors"
+                        onClick={() => navigate(`/admin/children/view/${child.id}`)}
+                        className="flex-1 rounded-lg bg-blue-500/10 py-2 text-sm font-medium text-blue-500 hover:bg-blue-500/20 transition-colors"
                       >
-                        View Details
+                        View
                       </button>
                       <button
-                        onClick={() => handleEdit(child)}
-                        className="flex-1 rounded-lg border border-stroke py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300 dark:hover:bg-boxdark-2"
+                        onClick={() => navigate(`/admin/children/edit/${child.id}`)}
+                        className="flex-1 rounded-lg border border-stroke py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
                       >
                         Edit
                       </button>
@@ -950,196 +938,6 @@ const AdminChildRecords = () => {
           })
         )}
       </div>
-
-      {/* Child Details Modal - Dark Mode Support */}
-      {showChildDetails && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl border border-stroke bg-white shadow-lg dark:border-strokedark dark:bg-boxdark">
-            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-200 bg-white p-4 dark:border-strokedark dark:bg-boxdark sm:p-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <BsPersonCircle size={20} />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-lg font-bold text-black dark:text-white sm:text-xl">Child Details</h3>
-                  <p className="truncate text-sm text-gray-500 dark:text-gray-400">
-                    {showChildDetails.first_name} {showChildDetails.last_name || ''}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowChildDetails(null)}
-                className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:hover:bg-gray-800"
-              >
-                <BsX size={24} />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-4 sm:p-6 sm:space-y-6">
-              {/* Personal Information */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">Personal Information</h4>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">First Name</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.first_name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Middle Name</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.middle_name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Last Name</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.last_name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Gender</p>
-                    <p className="font-medium text-black dark:text-white flex items-center gap-1.5">
-                      {getGenderIcon(showChildDetails.sex)}
-                      {showChildDetails.sex || 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Date of Birth</p>
-                    <p className="font-medium text-black dark:text-white">
-                      {showChildDetails.dob ? new Date(showChildDetails.dob).toLocaleDateString() : 'N/A'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Age</p>
-                    <p className="font-medium text-black dark:text-white">
-                      {calculateAge(showChildDetails.dob || '')} years
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">National ID</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.national_id || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Phone</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.phone_number || 'N/A'}</p>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Email</p>
-                    <p className="font-medium text-black dark:text-white break-all">{showChildDetails.email || 'N/A'}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Parent Information */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">Parent/Guardian Information</h4>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Parent Name</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.profiles?.full_name || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Parent Phone</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.profiles?.phone_number || 'N/A'}</p>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Parent Email</p>
-                    <p className="font-medium text-black dark:text-white break-all">{showChildDetails.profiles?.email || 'N/A'}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Location Information */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">Location Information</h4>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Province</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.province || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">District</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.district || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Sector</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.sector || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Cell</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.cell || 'N/A'}</p>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Village</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.village || 'N/A'}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Nutrition Status */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">Nutrition Status</h4>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Status</p>
-                    <p className="font-medium">
-                      <span className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-sm font-medium ${getStatusColor(getLatestStatus(showChildDetails.measurements))}`}>
-                        {getStatusIcon(getLatestStatus(showChildDetails.measurements))}
-                        {getLatestStatus(showChildDetails.measurements)}
-                      </span>
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Last Checked</p>
-                    <p className="font-medium text-black dark:text-white">
-                      {getLatestMeasurementDate(showChildDetails.measurements)
-                        ? new Date(getLatestMeasurementDate(showChildDetails.measurements)!).toLocaleString()
-                        : 'N/A'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Registration Information */}
-              <div>
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">Registration Information</h4>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Registered By</p>
-                    <p className="font-medium text-black dark:text-white">{showChildDetails.registered_by || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Registered Date</p>
-                    <p className="font-medium text-black dark:text-white">
-                      {showChildDetails.created_at ? new Date(showChildDetails.created_at).toLocaleString() : 'N/A'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Modals */}
-      <AddChildModal
-        isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
-        onSuccess={() => {
-          setIsAddModalOpen(false);
-          fetchAllChildren();
-        }}
-      />
-
-      <UpdateChildModal
-        isOpen={isEditModalOpen}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setSelectedChild(null);
-        }}
-        onSuccess={() => {
-          setIsEditModalOpen(false);
-          setSelectedChild(null);
-          fetchAllChildren();
-        }}
-        child={selectedChild}
-      />
     </div>
   );
 };
