@@ -10,32 +10,41 @@ import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
-import MeasurementsPage from './pages/admin/MeasurementsPage';
-import AddMeasurementPage from './pages/admin/AddMeasurementPage';
+import AdminMeasurementsPage from './pages/admin/MeasurementsPage';
+import AdminAddMeasurementPage from './pages/admin/AddMeasurementPage';
+import AdminAppointmentsList from './pages/admin/AdminAppointmentsList';
+import AdminAddAppointmentPage from './pages/admin/AddAppointmentPage';
 
 // Advisor Pages (add, edit, view)
 import AddAdvisorPage from './pages/admin/AddAdvisorPage';
 import EditAdvisorPage from './pages/admin/EditAdvisorPage';
 import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
 
-// Parent Pages (add, edit, view)
+// Parent Pages (admin management)
 import AddParentPage from './pages/admin/AddParentPage';
 import EditParentPage from './pages/admin/EditParentPage';
 import ViewParentPage from './pages/admin/ViewParentPage';
 
-// Child Pages (add, edit, view)
-import AddChildPage from './pages/admin/AddChildPage';
+// Child Pages (admin management)
+import AdminAddChildPage from './pages/admin/AddChildPage';
 import EditChildPage from './pages/admin/EditChildPage';
 import ViewChildPage from './pages/admin/ViewChildPage';
 
 // Advisor Dashboard
 import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
 
-// Parent Pages
+// Parent Portal Pages
 import ParentDashboardHome from './pages/parent/ParentDashboardHome';
 import ParentMeasurementsPage from './pages/parent/MeasurementsPage';
 import ParentGrowthPage from './pages/parent/GrowthPage';
-import WellnessAI from './pages/parent/WellnessAIPage';
+import WellnessAI from './pages/parent/AIPage';
+import ChildrenPage from './pages/parent/ChildrenPage';
+import ParentAddChildPage from './pages/parent/AddChildPage';
+import ParentAddMeasurementPage from './pages/parent/AddMeasurementPage';
+import ParentAppointmentsPage from './pages/parent/AppointmentsPage';
+import RequestAppointmentPage from './pages/parent/RequestAppointmentPage';
+import ParentProfilePage from './pages/parent/ProfilePage';
+import ParentNotificationsPage from './pages/parent/NotificationsPage';
 import Profile from './pages/Profile';
 
 // Auth Pages
@@ -160,13 +169,17 @@ function AppContent() {
 
           {/* Children */}
           <Route path="children" element={<AdminChildRecords />} />
-          <Route path="children/add" element={<AddChildPage />} />
+          <Route path="children/add" element={<AdminAddChildPage />} />
           <Route path="children/edit/:id" element={<EditChildPage />} />
           <Route path="children/view/:id" element={<ViewChildPage />} />
 
           {/* Measurements */}
-          <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="measurements/add" element={<AddMeasurementPage />} />
+          <Route path="measurements" element={<AdminMeasurementsPage />} />
+          <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
+
+          {/* Appointments */}
+          <Route path="appointments" element={<AdminAppointmentsList />} />
+          <Route path="appointments/add" element={<AdminAddAppointmentPage />} />
 
           <Route path="profile" element={<Profile />} />
         </Route>
@@ -183,8 +196,8 @@ function AppContent() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdvisorDashboardHome />} />
           <Route path="children" element={<AdminChildRecords />} />
-          <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="measurements/add" element={<AddMeasurementPage />} />
+          <Route path="measurements" element={<AdminMeasurementsPage />} />
+          <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
           <Route path="profile" element={<Profile />} />
         </Route>
 
@@ -199,10 +212,16 @@ function AppContent() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<ParentDashboardHome />} />
+          <Route path="children" element={<ChildrenPage />} />
+          <Route path="add-child" element={<ParentAddChildPage />} />
           <Route path="measurements" element={<ParentMeasurementsPage />} />
+          <Route path="add-measurement" element={<ParentAddMeasurementPage />} />
           <Route path="growth" element={<ParentGrowthPage />} />
           <Route path="wellness-ai" element={<WellnessAI />} />
-          <Route path="profile" element={<Profile />} />
+          <Route path="appointments" element={<ParentAppointmentsPage />} />
+          <Route path="request-appointment" element={<RequestAppointmentPage />} />
+          <Route path="profile" element={<ParentProfilePage />} />
+          <Route path="notifications" element={<ParentNotificationsPage />} />
         </Route>
 
         {/* Not Authorized */}
