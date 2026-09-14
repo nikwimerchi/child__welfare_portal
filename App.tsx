@@ -17,17 +17,14 @@ import AdminAddAppointmentPage from './pages/admin/AddAppointmentPage';
 
 // Advisor Pages
 import AdvisorDashboardHome from './pages/advisor/DashboardHome';
-import AdvisorChildrenList from './pages/advisor/Children'; // 👈 import the new list
+import AdvisorChildrenList from './pages/advisor/Children';
 
 // Admin CRUD (reused temporarily for advisor child add/edit/view)
 import AdminAddChildPage from './pages/admin/AddChildPage';
 import EditChildPage from './pages/admin/EditChildPage';
 import ViewChildPage from './pages/admin/ViewChildPage';
 
-// Advisor Pages (add, edit, view) – if you later create them, import here
-// For now, we reuse the admin ones.
-
-// Parent Pages (admin management)
+// Parent management pages
 import AddAdvisorPage from './pages/admin/AddAdvisorPage';
 import EditAdvisorPage from './pages/admin/EditAdvisorPage';
 import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
@@ -45,7 +42,6 @@ import ParentAddChildPage from './pages/parent/AddChildPage';
 import ParentAddMeasurementPage from './pages/parent/AddMeasurementPage';
 import ParentAppointmentsPage from './pages/parent/AppointmentsPage';
 import RequestAppointmentPage from './pages/parent/RequestAppointmentPage';
-import ParentProfilePage from './pages/parent/ProfilePage';
 import ParentNotificationsPage from './pages/parent/NotificationsPage';
 import Profile from './pages/Profile';
 
@@ -198,7 +194,7 @@ function AppContent() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdvisorDashboardHome />} />
 
-          {/* 👇 Use the advisor-specific child list */}
+          {/* Advisor-specific child list */}
           <Route path="children" element={<AdvisorChildrenList />} />
 
           {/* Temporary: reuse admin pages for add/edit/view (you can replace later) */}
@@ -206,7 +202,7 @@ function AppContent() {
           <Route path="children/edit/:id" element={<EditChildPage />} />
           <Route path="children/view/:id" element={<ViewChildPage />} />
 
-          {/* Measurements – might need advisor-specific versions, reusing admin for now */}
+          {/* Measurements – reusing admin for now */}
           <Route path="measurements" element={<AdminMeasurementsPage />} />
           <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
 
@@ -232,7 +228,10 @@ function AppContent() {
           <Route path="wellness-ai" element={<WellnessAI />} />
           <Route path="appointments" element={<ParentAppointmentsPage />} />
           <Route path="request-appointment" element={<RequestAppointmentPage />} />
-          <Route path="profile" element={<ParentProfilePage />} />
+
+          {/* ✅ Now uses the SAME unified Profile component */}
+          <Route path="profile" element={<Profile />} />
+
           <Route path="notifications" element={<ParentNotificationsPage />} />
         </Route>
 

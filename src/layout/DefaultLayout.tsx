@@ -38,8 +38,7 @@ const DefaultLayout = () => {
   );
 
   const renderSidebar = () => {
-    // Include all required props for all sidebar types
-    const sharedProps = {
+       const sharedProps = {
       sidebarExpanded,
       setSidebarExpanded,
       isMobileMenuOpen,
