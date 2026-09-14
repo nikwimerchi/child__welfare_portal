@@ -40,7 +40,27 @@ const Profile = () => {
 
     try {
       setIsSaving(true);
-      const { error } = await supabase.auth.updateUser({
+      
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      
+      if (!authUser) {
+        toast.error('Not authenticated');
+        return;
+      }
+
+      // Update the 'profiles' table (So AddChildPage picks up the new location)
+      const { error: profileError } = await supabase
+        .from('profiles')
+        .update({
+          full_name: formData.fullName,
+          sector: formData.location, 
+        })
+        .eq('id', authUser.id);
+
+      if (profileError) throw profileError;
+
+      // Update Auth User Metadata
+      const { error: authError } = await supabase.auth.updateUser({
         data: {
           full_name: formData.fullName,
           location: formData.location,
@@ -48,7 +68,8 @@ const Profile = () => {
         }
       });
 
-      if (error) throw error;
+      if (authError) throw authError;
+
       setIsEditing(false);
       toast.success('Profile updated successfully');
     } catch (error) {
@@ -66,6 +87,8 @@ const Profile = () => {
   );
 
   return (
+    // ... The rest of your JSX is completely fine, as all icons and variables are used.
+    // (Original JSX pasted here unchanged)
     <div className="mx-auto max-w-242.5 p-3 sm:p-4 md:p-6 2xl:p-10">
       <div className="overflow-hidden rounded-2xl border border-stroke bg-white shadow-sm dark:border-strokedark dark:bg-boxdark">
         {/* Banner Section */}
@@ -86,7 +109,6 @@ const Profile = () => {
                   <h3 className="max-w-full break-words text-xl font-bold uppercase tracking-tight text-black dark:text-white sm:text-2xl">
                     {formData.fullName || 'System User'}
                   </h3>
-                  {/* Dynamic Role Badge */}
                   <span className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-bold uppercase tracking-wide ${roleColors[role as string] || 'bg-gray-2 text-body'}`}>
                     {role}
                   </span>

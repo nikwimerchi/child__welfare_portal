@@ -15,23 +15,25 @@ import AdminAddMeasurementPage from './pages/admin/AddMeasurementPage';
 import AdminAppointmentsList from './pages/admin/AdminAppointmentsList';
 import AdminAddAppointmentPage from './pages/admin/AddAppointmentPage';
 
-// Advisor Pages (add, edit, view)
-import AddAdvisorPage from './pages/admin/AddAdvisorPage';
-import EditAdvisorPage from './pages/admin/EditAdvisorPage';
-import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
+// Advisor Pages
+import AdvisorDashboardHome from './pages/advisor/DashboardHome';
+import AdvisorChildrenList from './pages/advisor/Children'; // 👈 import the new list
 
-// Parent Pages (admin management)
-import AddParentPage from './pages/admin/AddParentPage';
-import EditParentPage from './pages/admin/EditParentPage';
-import ViewParentPage from './pages/admin/ViewParentPage';
-
-// Child Pages (admin management)
+// Admin CRUD (reused temporarily for advisor child add/edit/view)
 import AdminAddChildPage from './pages/admin/AddChildPage';
 import EditChildPage from './pages/admin/EditChildPage';
 import ViewChildPage from './pages/admin/ViewChildPage';
 
-// Advisor Dashboard
-import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
+// Advisor Pages (add, edit, view) – if you later create them, import here
+// For now, we reuse the admin ones.
+
+// Parent Pages (admin management)
+import AddAdvisorPage from './pages/admin/AddAdvisorPage';
+import EditAdvisorPage from './pages/admin/EditAdvisorPage';
+import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
+import AddParentPage from './pages/admin/AddParentPage';
+import EditParentPage from './pages/admin/EditParentPage';
+import ViewParentPage from './pages/admin/ViewParentPage';
 
 // Parent Portal Pages
 import ParentDashboardHome from './pages/parent/ParentDashboardHome';
@@ -195,9 +197,19 @@ function AppContent() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<AdvisorDashboardHome />} />
-          <Route path="children" element={<AdminChildRecords />} />
+
+          {/* 👇 Use the advisor-specific child list */}
+          <Route path="children" element={<AdvisorChildrenList />} />
+
+          {/* Temporary: reuse admin pages for add/edit/view (you can replace later) */}
+          <Route path="children/add" element={<AdminAddChildPage />} />
+          <Route path="children/edit/:id" element={<EditChildPage />} />
+          <Route path="children/view/:id" element={<ViewChildPage />} />
+
+          {/* Measurements – might need advisor-specific versions, reusing admin for now */}
           <Route path="measurements" element={<AdminMeasurementsPage />} />
           <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
+
           <Route path="profile" element={<Profile />} />
         </Route>
 
