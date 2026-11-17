@@ -18,6 +18,7 @@ const EditParentPage = () => {
     province: '',
     district: '',
     sector: '',
+    cell: '',
     village: '',
     status: 'active',
   });
@@ -35,7 +36,7 @@ const EditParentPage = () => {
       const districts = Object.keys(RWANDA_LOCATIONS[formData.province] || {});
       setAvailableDistricts(districts);
       if (!districts.includes(formData.district)) {
-        setFormData(prev => ({ ...prev, district: '', sector: '' }));
+        setFormData(prev => ({ ...prev, district: '', sector: '', cell: '', village: '' }));
         setAvailableSectors([]);
       }
     } else {
@@ -49,7 +50,7 @@ const EditParentPage = () => {
       const sectors = RWANDA_LOCATIONS[formData.province]?.[formData.district] || [];
       setAvailableSectors(sectors);
       if (!sectors.includes(formData.sector)) {
-        setFormData(prev => ({ ...prev, sector: '' }));
+        setFormData(prev => ({ ...prev, sector: '', cell: '', village: '' }));
       }
     } else {
       setAvailableSectors([]);
@@ -64,19 +65,23 @@ const EditParentPage = () => {
         .select('*')
         .eq('id', id)
         .single();
+
       if (error) throw error;
+
       if (data) {
         setFormData({
           full_name: data.full_name || '',
           email: data.email || '',
-          national_id: data.national_id || '',
-          phone: data.phone || '',
+          national_id: data.national_id || data.nid || '',
+          phone: data.phone_number || data.phone || '',
           province: data.province || '',
           district: data.district || '',
           sector: data.sector || '',
+          cell: data.cell || '',
           village: data.village || '',
           status: data.status || 'active',
         });
+
         if (data.province) {
           const districts = Object.keys(RWANDA_LOCATIONS[data.province] || {});
           setAvailableDistricts(districts);
@@ -107,30 +112,67 @@ const EditParentPage = () => {
     }
 
     setSaving(true);
-    const toastId = toast.loading('Updating parent...');
+    const toastId = toast.loading('Checking details and updating parent...');
 
     try {
+      const nid = formData.national_id.trim();
+      const phone = formData.phone.trim();
+
+      if (nid) {
+        const { data: nidMatch } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('national_id', nid)
+          .neq('id', id)
+          .maybeSingle();
+
+        if (nidMatch) {
+          throw new Error('A parent with this National ID already exists.');
+        }
+      }
+
+      if (phone) {
+        const { data: phoneMatch } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('phone_number', phone)
+          .neq('id', id)
+          .maybeSingle();
+
+        if (phoneMatch) {
+          throw new Error('A parent with this Phone number already exists.');
+        }
+      }
+
       const { error } = await supabase
         .from('profiles')
         .update({
           full_name: formData.full_name.trim(),
           email: formData.email.trim(),
-          national_id: formData.national_id.trim(),
-          phone: formData.phone || null,
+          national_id: nid,
+          phone_number: phone || null,
           province: formData.province || null,
           district: formData.district || null,
           sector: formData.sector || null,
-          village: formData.village || null,
+          cell: formData.cell.trim() || null,
+          village: formData.village.trim() || null,
           status: formData.status,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', id);
+        .eq('id', id)
+        .select('id, national_id, phone_number');
 
-      if (error) throw error;
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error('A user with this National ID or Email already exists.');
+        }
+        throw error;
+      }
+
       toast.success('Parent updated successfully!', { id: toastId });
       navigate('/admin/parents');
     } catch (error: any) {
-      toast.error('Failed to update parent: ' + error.message, { id: toastId });
+      toast.error(error.message || 'Failed to update parent.', { id: toastId });
     } finally {
       setSaving(false);
     }
@@ -212,7 +254,7 @@ const EditParentPage = () => {
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
               />
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
               <select
                 name="status"
@@ -273,6 +315,18 @@ const EditParentPage = () => {
               </select>
             </div>
             <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Cell</label>
+              <input
+                type="text"
+                name="cell"
+                value={formData.cell}
+                onChange={handleChange}
+                disabled={!formData.sector}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="Enter cell name"
+              />
+            </div>
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Village</label>
               <input
                 type="text"
@@ -280,6 +334,7 @@ const EditParentPage = () => {
                 value={formData.village}
                 onChange={handleChange}
                 className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="Enter village name"
               />
             </div>
           </div>

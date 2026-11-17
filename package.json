@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "supabase:login": "supabase login",
+    "supabase:link": "supabase link",
+    "functions:deploy": "supabase functions deploy admin-reset-password",
+    "functions:deploy:all": "supabase functions deploy"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -31,7 +35,7 @@
     "react-redux": "^9.3.0",
     "react-router-dom": "^7.18.2",
     "recharts": "^2.8.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
@@ -41,6 +45,7 @@
     "@vitejs/plugin-react-swc": "^3.5.0",
     "autoprefixer": "^10.4.14",
     "postcss": "^8.4.27",
+    "supabase": "^2.122.0",
     "tailwindcss": "^3.3.3",
     "typescript": "^5.0.2",
     "vite": "^8.2.2"
