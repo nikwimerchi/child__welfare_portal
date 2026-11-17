@@ -1,31 +1,9 @@
-/* src/pages/admin/AdminChildRecords.tsx */
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../utils/supabaseClient';
 import {
-  BsSearch,
-  BsPersonPlus,
-  BsArrowRight,
-  BsPersonCircle,
-  BsFilter,
-  BsDownload,
-  BsPencilSquare,
-  BsTrash,
-  BsEye,
-  BsInfoCircle,
-  BsGenderMale,
-  BsGenderFemale,
-  BsGenderAmbiguous,
-  BsCalendar3,
-  BsGeoAlt,
-  BsEnvelope,
-  BsPhone,
-  BsCheckCircle,
-  BsExclamationCircle,
-  BsClock,
-  BsChevronDown,
-  BsChevronUp,
-  BsArrowRepeat
+  BsSearch, BsPersonPlus, BsArrowRight, BsPersonCircle, BsFilter, BsDownload, BsPencilSquare, BsTrash, BsEye, BsInfoCircle, BsGenderMale, BsGenderFemale, BsGenderAmbiguous, BsCalendar3,
+  BsGeoAlt, BsEnvelope, BsPhone, BsCheckCircle, BsExclamationCircle, BsClock, BsChevronDown, BsChevronUp, BsArrowRepeat, BsThreeDotsVertical, BsClipboardData, BsBuildings
 } from 'react-icons/bs';
 import { toast } from 'react-hot-toast';
 import { ChildWithDetails } from '../../src/types';
@@ -67,6 +45,10 @@ const AdminChildRecords = () => {
   const [selectedChildren, setSelectedChildren] = useState<string[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
   const [stats, setStats] = useState<ChildStats>({
     total: 0,
     red: 0,
@@ -103,9 +85,6 @@ const AdminChildRecords = () => {
         console.error('Supabase error:', error);
         throw error;
       }
-
-      console.log('Children fetched:', data);
-      console.log('Number of children:', data?.length || 0);
 
       const formattedData: ChildWithDetails[] = (data || []).map((item: any) => ({
         ...item,
@@ -240,6 +219,7 @@ const AdminChildRecords = () => {
   };
 
   const handleDelete = async (id: string, name: string) => {
+    setOpenDropdownId(null);
     if (window.confirm(`Are you sure you want to delete child "${name}"?`)) {
       const toastId = toast.loading(`Deleting child "${name}"...`);
       try {
@@ -307,7 +287,7 @@ const AdminChildRecords = () => {
         'First Name', 'Middle Name', 'Last Name', 'Gender', 'Date of Birth',
         'Age', 'Parent', 'Parent Phone', 'Parent Email', 'National ID',
         'Phone', 'Email', 'Province', 'District', 'Sector', 'Cell', 'Village',
-        'Status', 'Registered By', 'Registered Date'
+        'Status', 'Registered Date'
       ];
 
       const rows = filteredChildren.map(child => [
@@ -329,7 +309,6 @@ const AdminChildRecords = () => {
         child.cell || '',
         child.village || '',
         getLatestStatus(child.measurements),
-        child.registered_by || '',
         child.created_at ? new Date(child.created_at).toLocaleDateString() : '',
       ]);
 
@@ -460,6 +439,16 @@ const AdminChildRecords = () => {
     };
   }, [fetchAllChildren]);
 
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpenDropdownId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const statCards = [
     { label: 'Total', value: stats.total, icon: BsPersonCircle, color: 'blue' },
     { label: 'Normal', value: stats.green, icon: BsCheckCircle, color: 'green' },
@@ -482,13 +471,10 @@ const AdminChildRecords = () => {
 
   return (
     <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
-      {/* Header */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Children</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Monitoring child nutrition and welfare
-          </p>
+
         </div>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           <button
@@ -509,7 +495,6 @@ const AdminChildRecords = () => {
         </div>
       </div>
 
-      {/* Stats Cards */}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {statCards.map((stat, index) => {
           const colors = getColorClasses(stat.color);
@@ -530,7 +515,6 @@ const AdminChildRecords = () => {
         })}
       </div>
 
-      {/* Search and Filters */}
       <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-sm">
@@ -672,13 +656,11 @@ const AdminChildRecords = () => {
         )}
       </div>
 
-      {/* Results Count */}
       <div className="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">
         <span>Showing {filteredChildren.length} of {children.length} children</span>
         {loading && <span>Loading...</span>}
       </div>
 
-      {/* Desktop Table */}
       <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full table-auto">
@@ -693,7 +675,8 @@ const AdminChildRecords = () => {
                   />
                 </th>
                 <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Child</th>
-                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Family & Location</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Family</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Location</th>
                 <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Status</th>
                 <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Actions</th>
               </tr>
@@ -701,7 +684,7 @@ const AdminChildRecords = () => {
             <tbody className="divide-y divide-gray-200 dark:divide-strokedark">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex items-center justify-center">
                       <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
                       <span className="ml-3 text-gray-500 dark:text-gray-400">Loading children records...</span>
@@ -710,7 +693,7 @@ const AdminChildRecords = () => {
                 </tr>
               ) : filteredChildren.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center">
+                  <td colSpan={6} className="py-12 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <BsInfoCircle className="text-4xl text-gray-300 dark:text-gray-600" />
                       <p className="font-medium text-gray-500 dark:text-gray-400">No children found</p>
@@ -747,13 +730,6 @@ const AdminChildRecords = () => {
                               <p className="truncate font-bold text-black dark:text-white">
                                 {child.first_name} {child.middle_name || ''} {child.last_name || ''}
                               </p>
-                              <button
-                                onClick={() => navigate(`/admin/children/view/${child.id}`)}
-                                className="text-gray-400 hover:text-primary transition-colors"
-                                title="View details"
-                              >
-                                <BsEye size={14} />
-                              </button>
                             </div>
                             <div className="flex flex-wrap items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
                               <span className="flex items-center gap-0.5">
@@ -773,18 +749,33 @@ const AdminChildRecords = () => {
                           <p className="truncate text-sm font-medium text-black dark:text-white">
                             {child.profiles?.full_name || 'Unknown Parent'}
                           </p>
-                          <p className="truncate text-xs text-gray-400 dark:text-gray-500">
-                            {child.village || child.sector || 'N/A'}
-                          </p>
-                          <p className="truncate text-xs text-gray-400 dark:text-gray-500">
-                            {child.district || ''} {child.sector ? `• ${child.sector}` : ''}
-                          </p>
                           {child.profiles?.phone_number && (
                             <p className="flex items-center gap-1 truncate text-xs text-gray-400 dark:text-gray-500">
                               <BsPhone size={10} className="shrink-0" />
                               <span className="truncate">{child.profiles.phone_number}</span>
                             </p>
                           )}
+                          {child.profiles?.email && (
+                            <p className="flex items-center gap-1 truncate text-xs text-gray-400 dark:text-gray-500">
+                              <BsEnvelope size={10} className="shrink-0" />
+                              <span className="truncate">{child.profiles.email}</span>
+                            </p>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <p className="flex items-center gap-1.5 text-sm font-medium text-black dark:text-white">
+                            <BsGeoAlt className="text-primary shrink-0" size={14} />
+                            <span className="truncate">{child.village || 'N/A'}</span>
+                          </p>
+                          <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                            <BsBuildings className="shrink-0" size={12} />
+                            <span className="truncate">
+                              {child.cell ? `${child.cell} • ` : ''}
+                              {child.sector || 'N/A'} {child.district ? `• ${child.district}` : ''}
+                            </span>
+                          </p>
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -799,34 +790,54 @@ const AdminChildRecords = () => {
                         </div>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="relative inline-block text-left" ref={openDropdownId === child.id ? dropdownRef : null}>
                           <button
-                            onClick={() => navigate(`/admin/children/view/${child.id}`)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-blue-500/10 hover:text-blue-500 transition-all dark:hover:bg-blue-500/20 sm:p-2"
-                            title="View details"
+                            onClick={() => setOpenDropdownId(openDropdownId === child.id ? null : child.id)}
+                            className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:text-gray-400 dark:hover:bg-boxdark-2 dark:hover:text-gray-200"
+                            aria-label="Actions menu"
                           >
-                            <BsEye size={16} className="sm:size-[18]" />
+                            <BsThreeDotsVertical size={18} />
                           </button>
-                          <button
-                            onClick={() => navigate(`/admin/children/edit/${child.id}`)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-primary/10 hover:text-primary transition-all dark:hover:bg-primary/20 sm:p-2"
-                            title="Edit child"
-                          >
-                            <BsPencilSquare size={16} className="sm:size-[18]" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(child.id, `${child.first_name} ${child.last_name || ''}`)}
-                            className="rounded-lg p-1.5 text-gray-400 hover:bg-red-500/10 hover:text-red-500 transition-all dark:hover:bg-red-500/20 sm:p-2"
-                            title="Delete child"
-                          >
-                            <BsTrash size={16} className="sm:size-[18]" />
-                          </button>
-                          <button
-                            onClick={() => navigate(`/admin/measurements?child=${child.id}`)}
-                            className="flex items-center gap-1 text-sm font-bold text-primary hover:underline"
-                          >
-                            History <BsArrowRight />
-                          </button>
+
+                          {openDropdownId === child.id && (
+                            <div className="absolute right-0 z-50 mt-1 w-48 origin-top-right rounded-lg bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none dark:bg-boxdark dark:ring-strokedark">
+                              <div role="menu" aria-orientation="vertical">
+                                <button
+                                  onClick={() => { setOpenDropdownId(null); navigate(`/admin/children/view/${child.id}`); }}
+                                  className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                                  role="menuitem"
+                                >
+                                  <BsEye size={15} className="text-gray-400 group-hover:text-blue-500" />
+                                  View
+                                </button>
+                                <button
+                                  onClick={() => { setOpenDropdownId(null); navigate(`/admin/children/edit/${child.id}`); }}
+                                  className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                                  role="menuitem"
+                                >
+                                  <BsPencilSquare size={15} className="text-gray-400 group-hover:text-primary" />
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => { setOpenDropdownId(null); navigate(`/admin/measurements?child=${child.id}`); }}
+                                  className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                                  role="menuitem"
+                                >
+                                  <BsClipboardData size={15} className="text-gray-400 group-hover:text-amber-500" />
+                                  Measurements
+                                </button>
+                                <div className="my-1 h-px bg-gray-100 dark:bg-strokedark" />
+                                <button
+                                  onClick={() => handleDelete(child.id, `${child.first_name} ${child.last_name || ''}`)}
+                                  className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/10"
+                                  role="menuitem"
+                                >
+                                  <BsTrash size={15} className="text-red-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
+                                  Delete
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -838,7 +849,6 @@ const AdminChildRecords = () => {
         </div>
       </div>
 
-      {/* Mobile Card View */}
       <div className="space-y-3 sm:hidden">
         {loading && children.length === 0 ? (
           Array.from({ length: 3 }).map((_, i) => (
@@ -893,9 +903,15 @@ const AdminChildRecords = () => {
                   </button>
                 </div>
 
-                <div className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                  <p className="truncate">Parent: {child.profiles?.full_name || 'Unknown'}</p>
-                  <p className="truncate">{child.village || child.sector || 'N/A'}</p>
+                <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-boxdark-2 p-2 rounded-lg">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-gray-400">Family</p>
+                    <p className="truncate">{child.profiles?.full_name || 'Unknown'}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase text-gray-400">Location</p>
+                    <p className="truncate">{child.village || child.sector || 'N/A'}</p>
+                  </div>
                 </div>
 
                 {isExpanded && (
@@ -904,7 +920,7 @@ const AdminChildRecords = () => {
                       <span className="font-medium">DOB:</span> {child.dob ? new Date(child.dob).toLocaleDateString() : 'N/A'}
                     </p>
                     <p className="text-sm text-gray-600 dark:text-gray-300">
-                      <span className="font-medium">Location:</span> {child.district || ''} {child.sector ? `• ${child.sector}` : ''}
+                      <span className="font-medium">Location:</span> {child.cell ? `${child.cell}, ` : ''}{child.district || ''} {child.sector ? `• ${child.sector}` : ''}
                     </p>
                     {child.profiles?.phone_number && (
                       <p className="text-sm text-gray-600 dark:text-gray-300">

@@ -35,10 +35,8 @@ const AddChildPage = () => {
 
   const [availableDistricts, setAvailableDistricts] = useState<string[]>([]);
   const [availableSectors, setAvailableSectors] = useState<string[]>([]);
-  const [availableCells, setAvailableCells] = useState<string[]>([]);
   const provinces = Object.keys(RWANDA_LOCATIONS);
 
-  // Fetch parents
   useEffect(() => {
     const fetchParents = async () => {
       try {
@@ -61,18 +59,15 @@ const AddChildPage = () => {
     fetchParents();
   }, []);
 
-  // Cascading location dropdowns
   useEffect(() => {
     if (formData.province) {
       const districts = Object.keys(RWANDA_LOCATIONS[formData.province] || {});
       setAvailableDistricts(districts);
       setFormData(prev => ({ ...prev, district: '', sector: '', cell: '', village: '' }));
       setAvailableSectors([]);
-      setAvailableCells([]);
     } else {
       setAvailableDistricts([]);
       setAvailableSectors([]);
-      setAvailableCells([]);
     }
   }, [formData.province]);
 
@@ -81,19 +76,10 @@ const AddChildPage = () => {
       const sectors = RWANDA_LOCATIONS[formData.province]?.[formData.district] || [];
       setAvailableSectors(sectors);
       setFormData(prev => ({ ...prev, sector: '', cell: '', village: '' }));
-      setAvailableCells([]);
     } else {
       setAvailableSectors([]);
     }
   }, [formData.district, formData.province]);
-
-  useEffect(() => {
-    if (formData.sector && formData.district) {
-      // Since RWANDA_LOCATIONS doesn't have cell-level, we'll just allow free text for cell/village
-      // Or we could extend, but we'll keep as text inputs for now.
-      setAvailableCells([]);
-    }
-  }, [formData.sector]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -126,8 +112,8 @@ const AddChildPage = () => {
             province: formData.province || null,
             district: formData.district || null,
             sector: formData.sector || null,
-            cell: formData.cell || null,
-            village: formData.village || null,
+            cell: formData.cell.trim() || null,
+            village: formData.village.trim() || null,
             parent_id: formData.parent_id,
           },
         ]);
@@ -154,14 +140,13 @@ const AddChildPage = () => {
         </button>
         <div>
           <h2 className="text-2xl font-bold text-black dark:text-white">Add New Child</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Register a child and link to a parent</p>
+
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Parent Selection */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
-          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Parent/Guardian</h3>
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Parent</h3>
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
               Parent <span className="text-red-500">*</span>
@@ -183,7 +168,6 @@ const AddChildPage = () => {
           </div>
         </div>
 
-        {/* Personal Information */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
           <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Personal Information</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -280,7 +264,6 @@ const AddChildPage = () => {
           </div>
         </div>
 
-        {/* Location Information */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
           <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Location Information</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
