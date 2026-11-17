@@ -51,7 +51,6 @@ const ViewChildPage = () => {
   const handleDelete = async () => {
     if (!window.confirm(`Are you sure you want to delete this child?`)) return;
     try {
-      // Delete measurements first
       await supabase.from('measurements').delete().eq('child_id', id);
       const { error } = await supabase.from('children').delete().eq('id', id);
       if (error) throw error;
@@ -72,15 +71,15 @@ const ViewChildPage = () => {
 
   const getStatusColor = (status: string) => {
     const map: Record<string, string> = {
-      'SAM': 'text-red-600 dark:text-red-400',
-      'Red': 'text-red-600 dark:text-red-400',
-      'MAM': 'text-yellow-600 dark:text-yellow-400',
-      'Yellow': 'text-yellow-600 dark:text-yellow-400',
-      'NORMAL': 'text-green-600 dark:text-green-400',
-      'Green': 'text-green-600 dark:text-green-400',
-      'No Data': 'text-gray-500 dark:text-gray-400',
+      'SAM': 'border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-400/20 dark:text-red-400',
+      'Red': 'border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-400/20 dark:text-red-400',
+      'MAM': 'border-yellow-500/30 bg-yellow-500/10 text-yellow-600 dark:border-yellow-400/30 dark:bg-yellow-400/20 dark:text-yellow-400',
+      'Yellow': 'border-yellow-500/30 bg-yellow-500/10 text-yellow-600 dark:border-yellow-400/30 dark:bg-yellow-400/20 dark:text-yellow-400',
+      'NORMAL': 'border-green-500/30 bg-green-500/10 text-green-600 dark:border-green-400/30 dark:bg-green-400/20 dark:text-green-400',
+      'Green': 'border-green-500/30 bg-green-500/10 text-green-600 dark:border-green-400/30 dark:bg-green-400/20 dark:text-green-400',
+      'No Data': 'border-gray-200 bg-gray-100 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400',
     };
-    return map[status] || 'text-gray-500';
+    return map[status] || 'border-gray-200 bg-gray-100 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400';
   };
 
   if (loading) {
@@ -99,7 +98,7 @@ const ViewChildPage = () => {
 
   return (
     <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <button
             onClick={() => navigate('/admin/children')}
@@ -114,7 +113,7 @@ const ViewChildPage = () => {
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => navigate(`/admin/children/edit/${child.id}`)}
             className="inline-flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
@@ -136,91 +135,104 @@ const ViewChildPage = () => {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
-        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">First Name</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.first_name}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Middle Name</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.middle_name || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Last Name</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.last_name}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Gender</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.sex || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Date of Birth</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">
-              {child.dob ? format(new Date(child.dob), 'PPP') : 'N/A'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">National ID</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.national_id || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Phone</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.phone_number || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.email || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Parent</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.profiles?.full_name || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Parent Phone</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.profiles?.phone_number || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Province</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.province || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">District</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.district || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Sector</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.sector || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Cell</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.cell || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Village</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.village || 'N/A'}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Status</dt>
-            <dd className="mt-1 text-lg font-medium">
-              <span className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${getStatusColor(latestStatus)}`}>
-                {latestStatus}
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Registered Date</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">
-              {child.created_at ? format(new Date(child.created_at), 'PPPp') : 'N/A'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Last Updated</dt>
-            <dd className="mt-1 text-lg font-medium text-black dark:text-white">
-              {child.updated_at ? format(new Date(child.updated_at), 'PPPp') : 'N/A'}
-            </dd>
-          </div>
-        </dl>
+      <div className="space-y-6">
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Personal Information</h3>
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">First Name</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.first_name || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Middle Name</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.middle_name || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Last Name</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.last_name || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Gender</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white capitalize">{child.sex || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Date of Birth</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">
+                {child.dob ? format(new Date(child.dob), 'PPP') : 'N/A'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">National ID</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white font-mono">{child.national_id || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Phone</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.phone_number || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.email || 'N/A'}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Parents</h3>
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Full Name</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.profiles?.full_name || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Phone</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.profiles?.phone_number || 'N/A'}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Email</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.profiles?.email || 'N/A'}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Location</h3>
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Province</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.province || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">District</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.district || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Sector</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.sector || 'N/A'}</dd>
+            </div>
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Cell</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.cell || 'N/A'}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Village</dt>
+              <dd className="mt-1 text-lg font-medium text-black dark:text-white">{child.village || 'N/A'}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Health Status</h3>
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Latest Nutrition Status</dt>
+              <dd className="mt-1">
+                <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold uppercase ${getStatusColor(latestStatus)}`}>
+                  {latestStatus}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </div>
       </div>
     </div>
   );
