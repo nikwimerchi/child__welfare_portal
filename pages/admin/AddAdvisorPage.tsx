@@ -1,14 +1,9 @@
-/* src/pages/admin/AddAdvisorPage.tsx */
 import React, { useState, useMemo } from 'react';
 import { supabase } from '../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { RWANDA_LOCATIONS } from '../../src/data/rwandaLocations';
-
-const inputClass =
-  'w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white';
-const selectClass = `${inputClass} disabled:cursor-not-allowed disabled:opacity-60`;
-const labelClass = 'mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300';
+import { BsArrowLeft, BsSave, BsX } from 'react-icons/bs';
 
 const AddAdvisorPage: React.FC = () => {
   const navigate = useNavigate();
@@ -21,9 +16,12 @@ const AddAdvisorPage: React.FC = () => {
     national_id: '',
     password: '',
     confirm_password: '',
+    phone_number: '',
     province: '',
     district: '',
     sector: '',
+    cell: '',
+    village: '',
   });
 
   const provinces = useMemo(() => Object.keys(RWANDA_LOCATIONS), []);
@@ -46,26 +44,16 @@ const AddAdvisorPage: React.FC = () => {
       if (name === 'province') {
         newState.district = '';
         newState.sector = '';
+        newState.cell = '';
+        newState.village = '';
       } else if (name === 'district') {
         newState.sector = '';
+        newState.cell = '';
+        newState.village = '';
       }
       return newState;
     });
   };
-
-  // Secure random password generator (optional helper for the admin)
-  const generatePassword = () => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-    const bytes = crypto.getRandomValues(new Uint32Array(12));
-    return Array.from(bytes, b => chars[b % chars.length]).join('');
-  };
-
-  const handleGeneratePassword = () => {
-    const pwd = generatePassword();
-    setFormData(prev => ({ ...prev, password: pwd, confirm_password: pwd }));
-    setShowPassword(true);
-  };
-
   const checkNationalIdUnique = async (nationalId: string): Promise<boolean> => {
     if (!nationalId) return true;
     const { data, error } = await supabase
@@ -77,16 +65,13 @@ const AddAdvisorPage: React.FC = () => {
     return !data;
   };
 
-  // Check uniqueness as soon as the admin leaves the National ID field
   const handleNationalIdBlur = async () => {
     const id = formData.national_id.trim();
     if (!/^[12]\d{15}$/.test(id)) return;
     try {
       const unique = await checkNationalIdUnique(id);
       setIdError(unique ? '' : 'This National ID is already registered.');
-    } catch {
-      /* it is checked again on submit */
-    }
+    } catch { }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -129,6 +114,15 @@ const AddAdvisorPage: React.FC = () => {
         throw new Error('National ID already exists.');
       }
 
+      if (formData.phone_number.trim()) {
+        const { data: phoneMatch } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('phone_number', formData.phone_number.trim())
+          .maybeSingle();
+        if (phoneMatch) throw new Error('A user with this Phone number already exists.');
+      }
+
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email: formData.email.trim(),
         password: formData.password,
@@ -137,9 +131,12 @@ const AddAdvisorPage: React.FC = () => {
             full_name: formData.full_name.trim(),
             national_id: formData.national_id.trim(),
             role: 'advisor',
+            phone_number: formData.phone_number.trim() || null,
             province: formData.province || null,
             district: formData.district || null,
             sector: formData.sector || null,
+            cell: formData.cell.trim() || null,
+            village: formData.village.trim() || null,
           },
         },
       });
@@ -154,21 +151,18 @@ const AddAdvisorPage: React.FC = () => {
           email: formData.email.trim(),
           national_id: formData.national_id.trim(),
           role: 'advisor',
+          phone_number: formData.phone_number.trim() || null,
           province: formData.province || null,
           district: formData.district || null,
           sector: formData.sector || null,
+          cell: formData.cell.trim() || null,
+          village: formData.village.trim() || null,
           status: 'active',
         },
       ]);
 
       if (profileError) {
-        // NOTE: auth.admin requires the service role key and does not work in the browser.
-        // Move account creation to a Supabase edge function to clean up orphaned users reliably.
-        try {
-          await supabase.auth.admin.deleteUser(authData.user.id);
-        } catch {
-          /* ignore cleanup failure */
-        }
+        try { await supabase.auth.admin.deleteUser(authData.user.id); } catch { }
         if (profileError.code === '23505') {
           setIdError('This National ID is already registered.');
           throw new Error('National ID already exists.');
@@ -186,171 +180,207 @@ const AddAdvisorPage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
-      <button
-        onClick={() => navigate('/admin/advisors')}
-        className="mb-4 inline-flex items-center gap-2 text-sm text-gray-600 hover:text-primary"
-      >
-        ← Back to Advisors
-      </button>
+    <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
+      <div className="mb-6 flex items-center gap-4">
+        <button
+          onClick={() => navigate('/admin/advisors')}
+          className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
+        >
+          <BsArrowLeft size={20} />
+        </button>
+        <div>
+          <h2 className="text-2xl font-bold text-black dark:text-white">Add New Advisor</h2>
 
-      <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-8">
-        <h2 className="mb-6 text-xl font-bold text-black dark:text-white sm:text-2xl">Add New Advisor</h2>
+        </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className={labelClass}>Full Name *</label>
-            <input
-              type="text"
-              name="full_name"
-              placeholder="e.g. Jean Paul"
-              required
-              value={formData.full_name}
-              onChange={handleChange}
-              autoComplete="name"
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass}>Email *</label>
-            <input
-              type="email"
-              name="email"
-              placeholder="advisor@example.com"
-              required
-              value={formData.email}
-              onChange={handleChange}
-              autoComplete="email"
-              className={inputClass}
-            />
-          </div>
-
-          <div>
-            <label className={labelClass}>National ID *</label>
-            <input
-              type="text"
-              name="national_id"
-              placeholder="16-digit National ID"
-              required
-              value={formData.national_id}
-              onChange={handleChange}
-              onBlur={handleNationalIdBlur}
-              pattern="[12][0-9]{15}"
-              title="Must be 16 digits and start with 1 or 2"
-              aria-invalid={!!idError}
-              className={`${inputClass} ${idError ? 'border-red-500 focus:border-red-500' : ''}`}
-            />
-            {idError && <p className="mt-1 text-xs text-red-500">{idError}</p>}
-          </div>
-
-          {/* Password */}
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password *</label>
-              <button
-                type="button"
-                onClick={handleGeneratePassword}
-                className="text-xs text-primary hover:underline"
-              >
-                Generate
-              </button>
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Personal Information</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                name="full_name"
+                required
+                value={formData.full_name}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="e.g. Jean Paul"
+              />
             </div>
-            <div className="relative">
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Email <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                name="email"
+                required
+                value={formData.email}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="advisor@example.com"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                National ID <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                name="national_id"
+                required
+                value={formData.national_id}
+                onChange={handleChange}
+                onBlur={handleNationalIdBlur}
+                pattern="[12][0-9]{15}"
+                title="Must be 16 digits and start with 1 or 2"
+                className={`w-full rounded-lg border bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:bg-boxdark-2 dark:text-white ${idError ? 'border-red-500' : 'border-stroke dark:border-strokedark'}`}
+                placeholder="16-digit National ID"
+              />
+              {idError && <p className="mt-1 text-xs text-red-500">{idError}</p>}
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
+              <input
+                type="text"
+                name="phone_number"
+                value={formData.phone_number}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="e.g. 0788888888"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  required
+                  minLength={8}
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white pr-16"
+                  placeholder="Minimum 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(s => !s)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 hover:text-primary"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Confirm Password <span className="text-red-500">*</span></label>
               <input
                 type={showPassword ? 'text' : 'password'}
-                name="password"
-                placeholder="Minimum 8 characters"
+                name="confirm_password"
                 required
-                minLength={8}
-                value={formData.password}
+                value={formData.confirm_password}
                 onChange={handleChange}
-                autoComplete="new-password"
-                className={`${inputClass} pr-16`}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="Re-enter password"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(s => !s)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 hover:text-primary"
-              >
-                {showPassword ? 'Hide' : 'Show'}
-              </button>
             </div>
           </div>
+        </div>
 
-          <div>
-            <label className={labelClass}>Confirm Password *</label>
-            <input
-              type={showPassword ? 'text' : 'password'}
-              name="confirm_password"
-              placeholder="Re-enter password"
-              required
-              value={formData.confirm_password}
-              onChange={handleChange}
-              autoComplete="new-password"
-              className={inputClass}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+        <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
+          <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Location</h3>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className={labelClass}>Province</label>
-              <select name="province" value={formData.province} onChange={handleChange} className={selectClass}>
-                <option value="">Select</option>
-                {provinces.map(p => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Province</label>
+              <select
+                name="province"
+                value={formData.province}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+              >
+                <option value="">Select Province</option>
+                {provinces.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </div>
             <div>
-              <label className={labelClass}>District</label>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">District</label>
               <select
                 name="district"
                 value={formData.district}
                 onChange={handleChange}
                 disabled={!formData.province}
-                className={selectClass}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
               >
-                <option value="">Select</option>
-                {availableDistricts.map(d => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
+                <option value="">Select District</option>
+                {availableDistricts.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                Sector <span className="text-red-500">*</span>
+              </label>
+              <select
+                name="sector"
+                required
+                value={formData.sector}
+                onChange={handleChange}
+                disabled={!formData.district}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+              >
+                <option value="">Select Sector</option>
+                {availableSectors.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Cell</label>
+              <input
+                type="text"
+                name="cell"
+                value={formData.cell}
+                onChange={handleChange}
+                disabled={!formData.sector}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="Enter cell name"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Village</label>
+              <input
+                type="text"
+                name="village"
+                value={formData.village}
+                onChange={handleChange}
+                className="w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white"
+                placeholder="Enter village name"
+              />
+            </div>
           </div>
+        </div>
 
-          <div>
-            <label className={labelClass}>Sector *</label>
-            <select
-              name="sector"
-              value={formData.sector}
-              onChange={handleChange}
-              disabled={!formData.district}
-              required
-              className={selectClass}
-            >
-              <option value="">Select Sector</option>
-              {availableSectors.map(s => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={() => navigate('/admin/advisors')}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+          >
+            <BsX size={18} /> Cancel
+          </button>
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-primary py-3 font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2.5 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50"
           >
-            {loading ? 'Creating Account...' : 'Register Advisor'}
+            <BsSave size={18} /> {loading ? 'Creating...' : 'Create New'}
           </button>
-        </form>
-      </div>
+        </div>
+      </form>
     </div>
   );
 };

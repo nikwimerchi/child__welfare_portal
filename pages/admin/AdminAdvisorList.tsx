@@ -576,9 +576,7 @@ const AdminAdvisorList = () => {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Advisors</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Manage your team of advisors and counselors
-          </p>
+
         </div>
         <div className="flex flex-wrap gap-2 sm:gap-3">
           <button
@@ -593,7 +591,7 @@ const AdminAdvisorList = () => {
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
             <BsPersonPlus size={16} className="sm:size-[20]" />
-            <span className="hidden sm:inline">Add Advisor</span>
+            <span className="hidden sm:inline">Add</span>
             <span className="sm:hidden">Add</span>
           </button>
         </div>
@@ -1002,7 +1000,7 @@ const AdminAdvisorList = () => {
                                   role="menuitem"
                                 >
                                   <BsEye size={15} className="text-gray-400 group-hover:text-blue-500" />
-                                  View Details
+                                  View
                                 </button>
                                 <button
                                   onClick={() => navigate(`/admin/advisors/edit/${adv.id}`)}
@@ -1010,7 +1008,7 @@ const AdminAdvisorList = () => {
                                   role="menuitem"
                                 >
                                   <BsPencilSquare size={15} className="text-gray-400 group-hover:text-primary" />
-                                  Edit Advisor
+                                  Edit
                                 </button>
                                 <button
                                   onClick={() => openResetModal(adv)}
@@ -1028,7 +1026,7 @@ const AdminAdvisorList = () => {
                                   role="menuitem"
                                 >
                                   <BsTrash size={15} className="text-red-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
-                                  Delete Advisor
+                                  Delete
                                 </button>
                               </div>
                             </div>
