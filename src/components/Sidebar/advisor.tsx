@@ -1,9 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
-  BsSpeedometer2,
-  BsHeartPulse,
-  BsCalendarCheck,
-  BsPersonGear
+  BsSpeedometer2, BsHeartPulse, BsCalendarCheck, BsPersonGear
 } from 'react-icons/bs';
 import logo from '../../images/logo.png';
 
@@ -16,7 +13,6 @@ interface AdvisorSideBarProps {
 
 const AdvisorSideBar = ({
   sidebarExpanded,
-  setSidebarExpanded,
   isMobileMenuOpen,
   setIsMobileMenuOpen
 }: AdvisorSideBarProps) => {
@@ -32,11 +28,9 @@ const AdvisorSideBar = ({
   };
 
   return (
-    <div className="flex h-full flex-col">
-      {/* ===== HEADER – Logo and Name ===== */}
-      <div className={`flex items-center gap-3 border-b border-white/5 px-6 py-4 lg:py-5 ${
-        !sidebarExpanded && 'lg:justify-center lg:px-4'
-      }`}>
+    <div className="flex h-full flex-col bg-[#0B1120]">
+      <div className={`flex items-center gap-3 border-b border-slate-800/60 px-6 py-4 lg:py-5 ${!sidebarExpanded && 'lg:justify-center lg:px-4'
+        }`}>
         <NavLink
           to="/"
           className="flex items-center gap-3 text-white transition-all duration-200 hover:opacity-80"
@@ -51,33 +45,31 @@ const AdvisorSideBar = ({
                 (e.target as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div className="absolute inset-0 rounded-xl bg-blue-500/10 blur-sm" />
+            <div className="absolute inset-0 rounded-xl bg-blue-500/20 blur-md" />
           </div>
-          <span className={`font-bold tracking-tight transition-all duration-200 ${
-            sidebarExpanded ? 'text-lg' : 'text-sm'
-          }`}>
+          <span className={`font-bold tracking-tight transition-all duration-200 ${sidebarExpanded ? 'text-lg' : 'text-sm'
+            }`}>
             {sidebarExpanded ? (
-              <>CW<span className="text-[#3C50E0]">Portal</span></>
+              <>CW<span className="text-[#6366F1]">Portal</span></>
             ) : (
-              <span className="text-[#3C50E0]">CW</span>
+              <span className="text-[#6366F1]">CW</span>
             )}
           </span>
         </NavLink>
       </div>
 
-      {/* ===== NAVIGATION ===== */}
-      <nav className={`flex-1 overflow-y-auto custom-scrollbar py-2 ${sidebarExpanded ? 'px-4 lg:px-6' : 'lg:px-2'}`} aria-label="Advisor navigation">
-        <ul className="flex flex-col gap-1.5">
+      <nav className={`flex-1 overflow-y-auto custom-scrollbar py-4 ${sidebarExpanded ? 'px-4 lg:px-5' : 'lg:px-3'}`} aria-label="Advisor navigation">
+        <ul className="flex flex-col gap-2">
           {menuItems.map((item) => (
             <li key={item.path}>
               <NavLink
                 to={item.path}
                 onClick={handleNavClick}
                 className={({ isActive }) =>
-                  `group relative flex items-center gap-3 rounded-xl border border-transparent py-3 px-4 font-medium transition-all duration-200
+                  `group relative flex items-center gap-3 rounded-xl py-3 px-4 font-medium transition-all duration-200
                   ${isActive
-                    ? 'border-primary/30 bg-primary/20 text-white shadow-[0_0_20px_rgba(60,80,224,0.15)]'
-                    : 'text-bodydark2 hover:border-white/10 hover:bg-white/5 hover:text-white'
+                    ? 'bg-[#1E293B] text-white shadow-[0_0_20px_rgba(60,80,224,0.15)]'
+                    : 'text-slate-400 hover:bg-[#1E293B]/50 hover:text-slate-200'
                   }
                   ${!sidebarExpanded ? 'lg:justify-center lg:px-2' : ''}`
                 }
@@ -85,9 +77,9 @@ const AdvisorSideBar = ({
                 {({ isActive }) => (
                   <>
                     {isActive && (
-                      <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-primary shadow-lg shadow-primary/50" />
+                      <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-[#6366F1] shadow-[0_0_10px_rgba(99,102,241,0.8)]" />
                     )}
-                    <span className={`flex-shrink-0 transition-colors duration-200 ${isActive ? 'text-primary' : 'text-bodydark2 group-hover:text-white'}`}>
+                    <span className={`flex-shrink-0 transition-colors duration-200 ${isActive ? 'text-[#6366F1]' : 'text-slate-400 group-hover:text-slate-200'}`}>
                       {item.icon}
                     </span>
                     <span className={`whitespace-nowrap text-sm transition-all duration-200 ${!sidebarExpanded && 'lg:opacity-0 lg:w-0 lg:overflow-hidden'}`}>
@@ -101,10 +93,9 @@ const AdvisorSideBar = ({
         </ul>
       </nav>
 
-      {/* ===== FOOTER ===== */}
       {sidebarExpanded && (
-        <div className="border-t border-white/5 px-6 py-4">
-          <p className="text-center text-[10px] font-semibold uppercase tracking-[0.15em] text-white/20">
+        <div className="border-t border-slate-800/60 px-6 py-4">
+          <p className="text-center text-[10px] font-semibold uppercase tracking-[0.15em] text-slate-500">
             © {new Date().getFullYear()} CWP
           </p>
         </div>
