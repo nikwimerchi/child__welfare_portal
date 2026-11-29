@@ -1,20 +1,16 @@
-// src/pages/admin/AdminAppointmentsList.tsx
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     BsCalendar2Check,
     BsPlusCircle,
-    BsPersonCircle,
     BsClock,
     BsCheckCircle,
-    BsExclamationTriangle,
-    BsArrowLeft
+    BsExclamationTriangle
 } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import { useAuth } from '../../src/hooks/useAuth';
 import { format, parseISO } from 'date-fns';
 
-// --- Types ---
 interface Appointment {
     id: string;
     child_id: string;
@@ -24,10 +20,11 @@ interface Appointment {
     type: string;
     status: string;
     created_at: string;
-    // joined fields
     children?: {
         first_name: string;
         last_name: string;
+        village?: string;
+        sector?: string;
     };
     advisor?: {
         full_name: string;
@@ -40,7 +37,6 @@ interface Child {
     last_name: string;
 }
 
-// --- Sub-components ---
 const StatusBadge = ({ status }: { status?: string }) => {
     if (!status) return null;
 
@@ -77,10 +73,9 @@ const SkeletonRow = () => (
     </div>
 );
 
-// --- Main Component ---
 const AdminAppointmentsList = () => {
     const navigate = useNavigate();
-    const { role, user } = useAuth();
+    const { role, user, profile } = useAuth();
 
     const [appointments, setAppointments] = useState<Appointment[]>([]);
     const [loading, setLoading] = useState(true);
@@ -89,15 +84,12 @@ const AdminAppointmentsList = () => {
     const [page, setPage] = useState(0);
     const PAGE_SIZE = 20;
 
-    // For parent: store children IDs to fetch their appointments
     const [children, setChildren] = useState<Child[]>([]);
 
-    // --- Fetch data based on role ---
     const fetchData = useCallback(async () => {
         setLoading(true);
         try {
             if (role === 'parent' && user) {
-                // 1. Get parent's children
                 const { data: childrenData, error: childError } = await supabase
                     .from('children')
                     .select('id, first_name, last_name')
@@ -114,7 +106,6 @@ const AdminAppointmentsList = () => {
 
                 const childIds = childrenData.map(c => c.id);
 
-                // 2. Fetch appointments for these children
                 const { data, error } = await supabase
                     .from('appointments')
                     .select(`
@@ -131,16 +122,21 @@ const AdminAppointmentsList = () => {
                 setHasMore((data?.length || 0) === PAGE_SIZE);
                 setPage(0);
             } else {
-                // Admin (or any other role) – fetch all appointments with joins
-                const { data, error } = await supabase
+                let query = supabase
                     .from('appointments')
                     .select(`
                         *,
-                        children:child_id (first_name, last_name),
+                        children!inner (first_name, last_name, village, sector),
                         advisor:advisor_id (full_name)
                     `)
-                    .order('scheduled_date', { ascending: true })
-                    .range(0, PAGE_SIZE - 1);
+                    .order('scheduled_date', { ascending: true });
+
+                if (role === 'advisor') {
+                    if (profile?.village) query = query.eq('children.village', profile.village);
+                    else if (profile?.sector) query = query.eq('children.sector', profile.sector);
+                }
+
+                const { data, error } = await query.range(0, PAGE_SIZE - 1);
 
                 if (error) throw error;
                 setAppointments(data || []);
@@ -152,7 +148,7 @@ const AdminAppointmentsList = () => {
         } finally {
             setLoading(false);
         }
-    }, [role, user]);
+    }, [role, user, profile?.village, profile?.sector]);
 
     const loadMore = useCallback(async () => {
         if (loadingMore || !hasMore) return;
@@ -167,16 +163,18 @@ const AdminAppointmentsList = () => {
                 .from('appointments')
                 .select(`
                     *,
-                    children:child_id (first_name, last_name),
+                    children!inner (first_name, last_name, village, sector),
                     advisor:advisor_id (full_name)
                 `)
                 .order('scheduled_date', { ascending: true })
                 .range(from, to);
 
-            // For parent, filter by children IDs
             if (role === 'parent' && children.length > 0) {
                 const childIds = children.map(c => c.id);
                 query = query.in('child_id', childIds);
+            } else if (role === 'advisor') {
+                if (profile?.village) query = query.eq('children.village', profile.village);
+                else if (profile?.sector) query = query.eq('children.sector', profile.sector);
             }
 
             const { data, error } = await query;
@@ -194,7 +192,7 @@ const AdminAppointmentsList = () => {
         } finally {
             setLoadingMore(false);
         }
-    }, [page, hasMore, loadingMore, role, children]);
+    }, [page, hasMore, loadingMore, role, children, profile?.village, profile?.sector]);
 
     useEffect(() => {
         fetchData();
@@ -208,10 +206,14 @@ const AdminAppointmentsList = () => {
         }
     };
 
+    const getAddAppointmentPath = () => {
+        if (role === 'parent') return '/parent/add-appointment';
+        if (role === 'advisor') return '/advisor/appointments/add';
+        return '/admin/appointments/add';
+    };
+
     return (
         <div className="mx-auto flex max-w-screen-2xl flex-col gap-6 bg-slate-50/60 p-4 dark:bg-transparent md:p-6 2xl:p-10">
-
-            {/* Header */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h2 className="text-2xl font-bold text-black dark:text-white sm:text-3xl flex items-center gap-3">
@@ -222,20 +224,19 @@ const AdminAppointmentsList = () => {
                         </span>
                     </h2>
                     <p className="mt-1 text-sm text-body dark:text-gray-400">
-                        {role === 'parent' ? 'Manage your child\'s appointments' : 'View all appointments'}
+                        {role === 'parent' ? 'Manage your child\'s appointments' : 'View and manage appointments'}
                     </p>
                 </div>
 
                 <button
-                    onClick={() => navigate(role === 'parent' ? '/parent/add-appointment' : '/admin/appointments/add')}
+                    onClick={() => navigate(getAddAppointmentPath())}
                     className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/30 transition-all hover:-translate-y-0.5 hover:bg-primary/90 sm:w-auto"
                 >
                     <BsPlusCircle size={18} />
-                    Request Appointment
+                    {role === 'parent' ? 'Request Appointment' : 'New Appointment'}
                 </button>
             </div>
 
-            {/* Content */}
             {loading ? (
                 <div className="rounded-2xl border border-stroke bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark">
                     <div className="mb-4 border-b border-stroke pb-3 dark:border-strokedark">
@@ -253,7 +254,7 @@ const AdminAppointmentsList = () => {
                         {role === 'parent' ? 'Request an appointment for your child.' : 'No appointments have been scheduled.'}
                     </p>
                     <button
-                        onClick={() => navigate(role === 'parent' ? '/parent/add-appointment' : '/admin/appointments/add')}
+                        onClick={() => navigate(getAddAppointmentPath())}
                         className="mt-4 flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition hover:bg-primary/90"
                     >
                         <BsPlusCircle size={16} />
@@ -262,7 +263,6 @@ const AdminAppointmentsList = () => {
                 </div>
             ) : (
                 <div className="overflow-hidden rounded-2xl border border-stroke bg-white shadow-sm dark:border-strokedark dark:bg-boxdark">
-                    {/* Desktop Table */}
                     <div className="hidden sm:block overflow-x-auto">
                         <table className="w-full table-auto">
                             <thead className="bg-gray-50 dark:bg-meta-4 border-b border-stroke dark:border-strokedark">
@@ -296,7 +296,6 @@ const AdminAppointmentsList = () => {
                         </table>
                     </div>
 
-                    {/* Mobile Cards */}
                     <div className="flex flex-col gap-3 p-4 sm:hidden">
                         {appointments.map((appt) => (
                             <div key={appt.id} className="rounded-xl border border-stroke bg-white p-4 dark:border-strokedark dark:bg-boxdark shadow-sm">
@@ -320,7 +319,6 @@ const AdminAppointmentsList = () => {
                         ))}
                     </div>
 
-                    {/* Load More Button */}
                     {hasMore && (
                         <div className="border-t border-stroke dark:border-strokedark p-4 text-center">
                             <button

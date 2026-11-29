@@ -42,11 +42,17 @@ export default async function handler(req: Request) {
         if (!type || !childId) return json({ error: 'A valid notification type and childId are required.' }, 400);
 
         const { supabaseUrl, supabaseAnonKey, resendApiKey, emailFrom, appUrl } = getEnv();
+        const authResponse = await fetch(`${supabaseUrl}/auth/v1/user`, {
+            headers: {
+                Authorization: authorization,
+                apikey: supabaseAnonKey,
+            },
+        });
+        if (!authResponse.ok) return json({ error: 'Invalid session.' }, 401);
+
         const supabase = createClient(supabaseUrl, supabaseAnonKey, {
             global: { headers: { Authorization: authorization } },
         });
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        if (userError || !user) return json({ error: 'Invalid session.' }, 401);
 
         const { data: child, error: childError } = await supabase
             .from('children')

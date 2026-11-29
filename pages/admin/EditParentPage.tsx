@@ -4,12 +4,17 @@ import { toast } from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RWANDA_LOCATIONS } from '../../src/data/rwandaLocations';
 import { BsArrowLeft, BsSave, BsX } from 'react-icons/bs';
+import { useAuth } from '../../src/hooks/useAuth';
 
 const EditParentPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { role } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  const basePath = role === 'advisor' ? '/advisor/parents' : '/admin/parents';
+
   const [formData, setFormData] = useState({
     full_name: '',
     email: '',
@@ -93,7 +98,7 @@ const EditParentPage = () => {
       }
     } catch (error: any) {
       toast.error('Failed to load parent: ' + error.message);
-      navigate('/admin/parents');
+      navigate(basePath);
     } finally {
       setLoading(false);
     }
@@ -126,9 +131,7 @@ const EditParentPage = () => {
           .neq('id', id)
           .maybeSingle();
 
-        if (nidMatch) {
-          throw new Error('A parent with this National ID already exists.');
-        }
+        if (nidMatch) throw new Error('A parent with this National ID already exists.');
       }
 
       if (phone) {
@@ -139,9 +142,7 @@ const EditParentPage = () => {
           .neq('id', id)
           .maybeSingle();
 
-        if (phoneMatch) {
-          throw new Error('A parent with this Phone number already exists.');
-        }
+        if (phoneMatch) throw new Error('A parent with this Phone number already exists.');
       }
 
       const { error } = await supabase
@@ -163,14 +164,12 @@ const EditParentPage = () => {
         .select('id, national_id, phone_number');
 
       if (error) {
-        if (error.code === '23505') {
-          throw new Error('A user with this National ID or Email already exists.');
-        }
+        if (error.code === '23505') throw new Error('A user with this National ID or Email already exists.');
         throw error;
       }
 
       toast.success('Parent updated successfully!', { id: toastId });
-      navigate('/admin/parents');
+      navigate(basePath);
     } catch (error: any) {
       toast.error(error.message || 'Failed to update parent.', { id: toastId });
     } finally {
@@ -190,7 +189,7 @@ const EditParentPage = () => {
     <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
       <div className="mb-6 flex items-center gap-4">
         <button
-          onClick={() => navigate('/admin/parents')}
+          onClick={() => navigate(basePath)}
           className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
         >
           <BsArrowLeft size={20} />
@@ -343,7 +342,7 @@ const EditParentPage = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={() => navigate('/admin/parents')}
+            onClick={() => navigate(basePath)}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsX size={18} /> Cancel

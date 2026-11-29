@@ -3,10 +3,12 @@ import { supabase } from '../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BsArrowLeft, BsPencil, BsTrash, BsKey, BsEnvelope, BsXLg, BsPersonCircle } from 'react-icons/bs';
+import { useAuth } from '../../src/hooks/useAuth';
 
 const ViewParentPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { role } = useAuth();
   const [loading, setLoading] = useState(true);
   const [parent, setParent] = useState<any>(null);
   const [children, setChildren] = useState<any[]>([]);
@@ -18,6 +20,8 @@ const ViewParentPage = () => {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isSendingLink, setIsSendingLink] = useState(false);
+
+  const basePath = role === 'advisor' ? '/advisor/parents' : '/admin/parents';
 
   useEffect(() => {
     if (id) fetchParentAndChildren();
@@ -46,7 +50,7 @@ const ViewParentPage = () => {
 
     } catch (error: any) {
       toast.error('Failed to load parent details: ' + error.message);
-      navigate('/admin/parents');
+      navigate(basePath);
     } finally {
       setLoading(false);
     }
@@ -78,7 +82,7 @@ const ViewParentPage = () => {
       if (error) throw error;
 
       toast.success('Parent deleted successfully', { id: toastId });
-      navigate('/admin/parents');
+      navigate(basePath);
     } catch (error: any) {
       toast.error('Delete failed: ' + error.message, { id: toast.loading('Deleting...') });
     } finally {
@@ -140,7 +144,8 @@ const ViewParentPage = () => {
     setIsSendingLink(true);
     const toastId = toast.loading('Sending reset link...');
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(parent.email, {
+      // FIXED: Cast supabase.auth to any to bypass missing type definition
+      const { error } = await (supabase.auth as any).resetPasswordForEmail(parent.email, {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) throw error;
@@ -172,7 +177,7 @@ const ViewParentPage = () => {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => navigate('/admin/parents')}
+            onClick={() => navigate(basePath)}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
           >
             <BsArrowLeft size={20} />
@@ -184,7 +189,7 @@ const ViewParentPage = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => navigate(`/admin/parents/edit/${parent.id}`)}
+            onClick={() => navigate(`${basePath}/edit/${parent.id}`)}
             className="inline-flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsPencil size={16} /> Edit

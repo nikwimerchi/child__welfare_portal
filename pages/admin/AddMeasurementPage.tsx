@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../utils/supabaseClient';
+import { useAuth } from '../../src/hooks/useAuth';
 import { toast } from 'react-hot-toast';
 import { sendEmailNotification } from '../../src/services/EmailNotificationService';
 import {
@@ -95,6 +96,7 @@ const MeasurementInput = ({ id, label, icon, value, onChange, required, placehol
 
 const AddMeasurementPage = () => {
   const navigate = useNavigate();
+  const { role, profile, user } = useAuth();
   const [searchParams] = useSearchParams();
   const childIdParam = searchParams.get('child');
 
@@ -184,6 +186,11 @@ const AddMeasurementPage = () => {
           .from('children')
           .select('id, first_name, last_name, sector, sex, age_months, dob');
 
+        if (role === 'advisor') {
+          if (profile?.village) query = query.eq('village', profile.village);
+          else if (profile?.sector) query = query.eq('sector', profile.sector);
+        }
+
         if (term.length >= 2) {
           const tokens = term.split(/\s+/).filter(Boolean);
           const orFilter = tokens
@@ -213,7 +220,7 @@ const AddMeasurementPage = () => {
     };
     const timer = setTimeout(fetchChildren, term ? 300 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [searchQuery, selectedChild, childrenLimit]);
+  }, [searchQuery, selectedChild, childrenLimit, role, profile?.village, profile?.sector]);
 
   useEffect(() => {
     if (!selectedChild?.id) return;
@@ -435,7 +442,6 @@ const AddMeasurementPage = () => {
 
     try {
       const finalBMI = calculateBMI(w, h);
-      const { data: { user } } = await supabase.auth.getUser();
 
       const safe = (n: number) => (isNaN(n) ? 0 : n);
       const safeWHZ = safe(zScores.whz);
@@ -489,7 +495,7 @@ const AddMeasurementPage = () => {
       sendEmailNotification('measurement_created', selectedChild.id, triageResult.status)
         .catch(err => console.error('Email notification failed:', err));
 
-      navigate('/admin/measurements');
+      navigate(`/${role}/measurements`);
     } catch (error: any) {
       console.error('Error saving measurement:', error);
       toast.error(error.message || 'Failed to save measurement', { id: loadingToast });
@@ -528,7 +534,7 @@ const AddMeasurementPage = () => {
     <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
       <div className="mb-6 flex items-center gap-4">
         <button
-          onClick={() => navigate('/admin/measurements')}
+          onClick={() => navigate(`/${role}/measurements`)}
           className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
         >
           <BsArrowLeft size={20} />
@@ -571,7 +577,7 @@ const AddMeasurementPage = () => {
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => navigate('/admin/children/add')}
+                  onClick={() => navigate(`/${role}/children/add`)}
                   className="inline-flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary hover:text-white"
                 >
                   <BsPersonPlus size={16} />
@@ -904,7 +910,7 @@ const AddMeasurementPage = () => {
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
               <button
                 type="button"
-                onClick={() => navigate('/admin/measurements')}
+                onClick={() => navigate(`/${role}/measurements`)}
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
               >
                 <BsXLg size={14} /> Cancel

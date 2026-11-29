@@ -1,4 +1,3 @@
-// src/App.tsx
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, AuthProvider } from './src/hooks/useAuth';
@@ -6,7 +5,6 @@ import DefaultLayout from './src/layout/DefaultLayout';
 import { Toaster } from 'react-hot-toast';
 import Loader from './src/common/Loader/Index';
 
-// Admin Pages
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
@@ -16,16 +14,14 @@ import AdminAddMeasurementPage from './pages/admin/AddMeasurementPage';
 import AdminAppointmentsList from './pages/admin/AdminAppointmentsList';
 import AdminAddAppointmentPage from './pages/admin/AddAppointmentPage';
 
-// Advisor Pages
 import AdvisorDashboardHome from './pages/advisor/DashboardHome';
 import AdvisorChildrenList from './pages/advisor/Children';
+import AdvisorParentsList from './pages/advisor/Parents';
 
-// Admin CRUD
 import AdminAddChildPage from './pages/admin/AddChildPage';
 import EditChildPage from './pages/admin/EditChildPage';
 import ViewChildPage from './pages/admin/ViewChildPage';
 
-// Parent management pages
 import AddAdvisorPage from './pages/admin/AddAdvisorPage';
 import EditAdvisorPage from './pages/admin/EditAdvisorPage';
 import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
@@ -33,7 +29,6 @@ import AddParentPage from './pages/admin/AddParentPage';
 import EditParentPage from './pages/admin/EditParentPage';
 import ViewParentPage from './pages/admin/ViewParentPage';
 
-// Parent Portal Pages
 import ParentDashboardHome from './pages/parent/ParentDashboardHome';
 import ParentMeasurementsPage from './pages/parent/MeasurementsPage';
 import ParentGrowthPage from './pages/parent/GrowthPage';
@@ -46,14 +41,9 @@ import RequestAppointmentPage from './pages/parent/RequestAppointmentPage';
 import ParentNotificationsPage from './pages/parent/NotificationsPage';
 import Profile from './pages/Profile';
 
-// Auth Pages
 import SignIn from './pages/authentication/SignIn';
 import SignUp from './pages/authentication/SignUp';
-
-// Not Authorized Page
 import NotAuthorized from './pages/NotAuthorized';
-
-/* ------------------------------ Protected Route ------------------------------ */
 
 const ProtectedRoute = ({
   children,
@@ -80,8 +70,6 @@ const ProtectedRoute = ({
   return <>{children}</>;
 };
 
-/* ------------------------------ App Content ------------------------------ */
-
 function AppContent() {
   const { role, loading } = useAuth();
   const { pathname } = useLocation();
@@ -92,7 +80,6 @@ function AppContent() {
 
   return (
     <>
-      {/* Toaster is ALWAYS mounted so toasts survive loading transitions */}
       <Toaster
         position="top-right"
         toastOptions={{
@@ -127,7 +114,6 @@ function AppContent() {
         <Loader label="Loading application..." />
       ) : (
         <Routes>
-          {/* Public Routes */}
           <Route
             path="/auth/signin"
             element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignIn />}
@@ -137,7 +123,6 @@ function AppContent() {
             element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignUp />}
           />
 
-          {/* Admin Routes */}
           <Route
             path="/admin"
             element={
@@ -149,36 +134,30 @@ function AppContent() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdminDashboardHome />} />
 
-            {/* Advisors */}
             <Route path="advisors" element={<AdminAdvisorList />} />
             <Route path="advisors/add" element={<AddAdvisorPage />} />
             <Route path="advisors/edit/:id" element={<EditAdvisorPage />} />
             <Route path="advisors/view/:id" element={<ViewAdvisorPage />} />
 
-            {/* Parents */}
             <Route path="parents" element={<AdminParentList />} />
             <Route path="parents/add" element={<AddParentPage />} />
             <Route path="parents/edit/:id" element={<EditParentPage />} />
             <Route path="parents/view/:id" element={<ViewParentPage />} />
 
-            {/* Children */}
             <Route path="children" element={<AdminChildRecords />} />
             <Route path="children/add" element={<AdminAddChildPage />} />
             <Route path="children/edit/:id" element={<EditChildPage />} />
             <Route path="children/view/:id" element={<ViewChildPage />} />
 
-            {/* Measurements */}
             <Route path="measurements" element={<AdminMeasurementsPage />} />
             <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
 
-            {/* Appointments */}
             <Route path="appointments" element={<AdminAppointmentsList />} />
             <Route path="appointments/add" element={<AdminAddAppointmentPage />} />
 
             <Route path="profile" element={<Profile />} />
           </Route>
 
-          {/* Advisor Routes */}
           <Route
             path="/advisor"
             element={
@@ -190,22 +169,25 @@ function AppContent() {
             <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<AdvisorDashboardHome />} />
 
-            {/* Advisor-specific child list */}
-            <Route path="children" element={<AdvisorChildrenList />} />
+            <Route path="parents" element={<AdvisorParentsList />} />
+            <Route path="parents/add" element={<AddParentPage />} />
+            <Route path="parents/edit/:id" element={<EditParentPage />} />
+            <Route path="parents/view/:id" element={<ViewParentPage />} />
 
-            {/* Temporary: reuse admin pages for add/edit/view */}
+            <Route path="children" element={<AdvisorChildrenList />} />
             <Route path="children/add" element={<AdminAddChildPage />} />
             <Route path="children/edit/:id" element={<EditChildPage />} />
             <Route path="children/view/:id" element={<ViewChildPage />} />
 
-            {/* Measurements – reusing admin for now */}
             <Route path="measurements" element={<AdminMeasurementsPage />} />
             <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
+
+            <Route path="appointments" element={<AdminAppointmentsList />} />
+            <Route path="appointments/add" element={<AdminAddAppointmentPage />} />
 
             <Route path="profile" element={<Profile />} />
           </Route>
 
-          {/* Parent Routes */}
           <Route
             path="/parent"
             element={
@@ -224,17 +206,12 @@ function AppContent() {
             <Route path="wellness-ai" element={<WellnessAI />} />
             <Route path="appointments" element={<ParentAppointmentsPage />} />
             <Route path="request-appointment" element={<RequestAppointmentPage />} />
-
-            {/* Unified Profile component (shared with admin/advisor) */}
             <Route path="profile" element={<Profile />} />
-
             <Route path="notifications" element={<ParentNotificationsPage />} />
           </Route>
 
-          {/* Not Authorized */}
           <Route path="/not-authorized" element={<NotAuthorized />} />
 
-          {/* Root Redirect */}
           <Route
             path="/"
             element={
@@ -246,15 +223,12 @@ function AppContent() {
             }
           />
 
-          {/* Catch-all */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       )}
     </>
   );
 }
-
-/* ------------------------------ App ------------------------------ */
 
 function App() {
   return (

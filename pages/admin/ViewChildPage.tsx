@@ -4,10 +4,12 @@ import { toast } from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BsArrowLeft, BsPencil, BsTrash, BsArrowRight } from 'react-icons/bs';
 import { format } from 'date-fns';
+import { useAuth } from '../../src/hooks/useAuth';
 
 const ViewChildPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { role } = useAuth();
   const [loading, setLoading] = useState(true);
   const [child, setChild] = useState<any>(null);
 
@@ -42,7 +44,7 @@ const ViewChildPage = () => {
       setChild(data);
     } catch (error: any) {
       toast.error('Failed to load child details: ' + error.message);
-      navigate('/admin/children');
+      navigate(role === 'advisor' ? '/advisor/children' : '/admin/children');
     } finally {
       setLoading(false);
     }
@@ -55,7 +57,7 @@ const ViewChildPage = () => {
       const { error } = await supabase.from('children').delete().eq('id', id);
       if (error) throw error;
       toast.success('Child deleted');
-      navigate('/admin/children');
+      navigate(role === 'advisor' ? '/advisor/children' : '/admin/children');
     } catch (error: any) {
       toast.error('Delete failed: ' + error.message);
     }
@@ -101,7 +103,7 @@ const ViewChildPage = () => {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <button
-            onClick={() => navigate('/admin/children')}
+            onClick={() => navigate(-1)}
             className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
           >
             <BsArrowLeft size={20} />
@@ -115,7 +117,7 @@ const ViewChildPage = () => {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => navigate(`/admin/children/edit/${child.id}`)}
+            onClick={() => navigate(`/${role}/children/edit/${child.id}`)}
             className="inline-flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsPencil size={16} /> Edit
@@ -127,7 +129,7 @@ const ViewChildPage = () => {
             <BsTrash size={16} /> Delete
           </button>
           <button
-            onClick={() => navigate(`/admin/measurements?child=${child.id}`)}
+            onClick={() => navigate(`/${role}/measurements?child=${child.id}`)}
             className="inline-flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2 text-sm font-medium text-primary hover:bg-primary/5 dark:border-strokedark dark:bg-boxdark dark:text-primary dark:hover:bg-primary/10"
           >
             Measurements <BsArrowRight size={16} />

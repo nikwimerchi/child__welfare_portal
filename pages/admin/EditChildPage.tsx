@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import { RWANDA_LOCATIONS } from '../../src/data/rwandaLocations';
 import { BsArrowLeft, BsSave, BsX } from 'react-icons/bs';
+import { useAuth } from '../../src/hooks/useAuth';
 
 interface Parent {
   id: string;
@@ -13,6 +14,7 @@ interface Parent {
 const EditChildPage = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const { role, profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [parents, setParents] = useState<Parent[]>([]);
@@ -39,30 +41,34 @@ const EditChildPage = () => {
   const [availableSectors, setAvailableSectors] = useState<string[]>([]);
   const provinces = Object.keys(RWANDA_LOCATIONS);
 
-  // Fetch parents
   useEffect(() => {
     const fetchParents = async () => {
       try {
         setLoadingParents(true);
-        const { data, error } = await supabase
+        let query = supabase
           .from('profiles')
           .select('id, full_name')
           .eq('role', 'parent')
           .order('full_name', { ascending: true });
 
+        // If the user is an Advisor, restrict the parent list to their village/sector
+        if (role === 'advisor') {
+          if (profile?.village) query = query.eq('village', profile.village);
+          else if (profile?.sector) query = query.eq('sector', profile.sector);
+        }
+
+        const { data, error } = await query;
         if (error) throw error;
         setParents(data || []);
       } catch (error: any) {
-        console.error('Error fetching parents:', error);
         toast.error('Failed to load parents list');
       } finally {
         setLoadingParents(false);
       }
     };
     fetchParents();
-  }, []);
+  }, [role, profile?.village, profile?.sector]);
 
-  // Fetch child data
   useEffect(() => {
     if (id) fetchChild();
   }, [id]);
@@ -94,7 +100,6 @@ const EditChildPage = () => {
           village: data.village || '',
           parent_id: data.parent_id || '',
         });
-        // Load dependent dropdowns
         if (data.province) {
           const districts = Object.keys(RWANDA_LOCATIONS[data.province] || {});
           setAvailableDistricts(districts);
@@ -106,13 +111,12 @@ const EditChildPage = () => {
       }
     } catch (error: any) {
       toast.error('Failed to load child: ' + error.message);
-      navigate('/admin/children');
+      navigate(role === 'advisor' ? '/advisor/children' : '/admin/children');
     } finally {
       setLoading(false);
     }
   };
 
-  // Cascading location dropdowns
   useEffect(() => {
     if (formData.province) {
       const districts = Object.keys(RWANDA_LOCATIONS[formData.province] || {});
@@ -169,16 +173,18 @@ const EditChildPage = () => {
           province: formData.province || null,
           district: formData.district || null,
           sector: formData.sector || null,
-          cell: formData.cell || null,
-          village: formData.village || null,
+          cell: formData.cell.trim() || null,
+          village: formData.village.trim() || null,
           parent_id: formData.parent_id,
+          updated_at: new Date().toISOString(),
         })
         .eq('id', id);
 
       if (error) throw error;
 
       toast.success('Child record updated successfully!', { id: toastId });
-      navigate('/admin/children');
+      // Redirect back to the correct list based on role
+      navigate(role === 'advisor' ? '/advisor/children' : '/admin/children');
     } catch (error: any) {
       toast.error('Failed to update child: ' + error.message, { id: toastId });
     } finally {
@@ -198,7 +204,7 @@ const EditChildPage = () => {
     <div className="mx-auto max-w-4xl p-4 md:p-6 2xl:p-10">
       <div className="mb-6 flex items-center gap-4">
         <button
-          onClick={() => navigate('/admin/children')}
+          onClick={() => navigate(-1)}
           className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-800"
         >
           <BsArrowLeft size={20} />
@@ -210,7 +216,6 @@ const EditChildPage = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Parent Selection */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
           <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Parent/Guardian</h3>
           <div>
@@ -233,7 +238,6 @@ const EditChildPage = () => {
           </div>
         </div>
 
-        {/* Personal Information */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
           <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Personal Information</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -330,7 +334,6 @@ const EditChildPage = () => {
           </div>
         </div>
 
-        {/* Location Information */}
         <div className="rounded-2xl border border-stroke bg-white p-6 shadow-sm dark:border-strokedark dark:bg-boxdark">
           <h3 className="mb-4 text-lg font-semibold text-black dark:text-white">Location Information</h3>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -400,7 +403,7 @@ const EditChildPage = () => {
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <button
             type="button"
-            onClick={() => navigate('/admin/children')}
+            onClick={() => navigate(-1)}
             className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-6 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
           >
             <BsX size={18} /> Cancel

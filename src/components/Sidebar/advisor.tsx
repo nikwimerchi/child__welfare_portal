@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
-  BsSpeedometer2, BsHeartPulse, BsCalendarCheck, BsPersonGear
+  BsSpeedometer2, BsHeartPulse, BsCalendarCheck, BsPersonGear, BsPeople, BsCalendar2Week
 } from 'react-icons/bs';
 import logo from '../../images/logo.png';
 
@@ -18,8 +18,10 @@ const AdvisorSideBar = ({
 }: AdvisorSideBarProps) => {
   const menuItems = [
     { label: 'Dashboard', path: '/advisor/dashboard', icon: <BsSpeedometer2 size={20} /> },
+    { label: 'Parents', path: '/advisor/parents', icon: <BsPeople size={20} /> },
     { label: 'Children', path: '/advisor/children', icon: <BsHeartPulse size={20} /> },
     { label: 'Measurements', path: '/advisor/measurements', icon: <BsCalendarCheck size={20} /> },
+    { label: 'Appointments', path: '/advisor/appointments', icon: <BsCalendar2Week size={20} /> },
     { label: 'Profile', path: '/advisor/profile', icon: <BsPersonGear size={20} /> },
   ];
 
