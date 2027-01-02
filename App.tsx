@@ -1,47 +1,62 @@
-// src/App.tsx
 import { useEffect } from 'react';
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { useAuth, AuthProvider } from './src/hooks/useAuth';
 import DefaultLayout from './src/layout/DefaultLayout';
 import { Toaster } from 'react-hot-toast';
+import Loader from './src/common/Loader/Index';
 
-// Admin Pages
 import AdminDashboardHome from './pages/admin/AdminDashboardHome';
 import AdminAdvisorList from './pages/admin/AdminAdvisorList';
 import AdminParentList from './pages/admin/AdminParentList';
 import AdminChildRecords from './pages/admin/AdminChildRecords';
-import MeasurementsPage from './pages/admin/MeasurementsPage';
-import AuditLogs from './pages/admin/AuditLogs'; // ✅ Add this import
+import AdminMeasurementsPage from './pages/admin/MeasurementsPage';
+import AdminAddMeasurementPage from './pages/admin/AddMeasurementPage';
+import AdminAppointmentsList from './pages/admin/AdminAppointmentsList';
+import AdminAddAppointmentPage from './pages/admin/AddAppointmentPage';
 
-// Advisor Pages
-import AdvisorDashboardHome from './pages/advisor/AdvisorDashboardHome';
+import AdvisorDashboardHome from './pages/advisor/DashboardHome';
+import AdvisorChildrenList from './pages/advisor/Children';
+import AdvisorParentsList from './pages/advisor/Parents';
 
-// Parent Pages
+import AdminAddChildPage from './pages/admin/AddChildPage';
+import EditChildPage from './pages/admin/EditChildPage';
+import ViewChildPage from './pages/admin/ViewChildPage';
+
+import AddAdvisorPage from './pages/admin/AddAdvisorPage';
+import EditAdvisorPage from './pages/admin/EditAdvisorPage';
+import ViewAdvisorPage from './pages/admin/ViewAdvisorPage';
+import AddParentPage from './pages/admin/AddParentPage';
+import EditParentPage from './pages/admin/EditParentPage';
+import ViewParentPage from './pages/admin/ViewParentPage';
+
 import ParentDashboardHome from './pages/parent/ParentDashboardHome';
-import WellnessAI from './pages/parent/WellnessAI';
+import ParentMeasurementsPage from './pages/parent/MeasurementsPage';
+import ParentGrowthPage from './pages/parent/GrowthPage';
+import WellnessAI from './pages/parent/AIPage';
+import ChildrenPage from './pages/parent/ChildrenPage';
+import ParentAddChildPage from './pages/parent/AddChildPage';
+import ParentAddMeasurementPage from './pages/parent/AddMeasurementPage';
+import ParentAppointmentsPage from './pages/parent/AppointmentsPage';
+import RequestAppointmentPage from './pages/parent/RequestAppointmentPage';
+import ParentNotificationsPage from './pages/parent/NotificationsPage';
 import Profile from './pages/Profile';
 
-// Auth Pages
 import SignIn from './pages/authentication/SignIn';
 import SignUp from './pages/authentication/SignUp';
-
-// Not Authorized Page
 import NotAuthorized from './pages/NotAuthorized';
 
-// Protected Route Component
-const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) => {
+const ProtectedRoute = ({
+  children,
+  allowedRoles,
+}: {
+  children: React.ReactNode;
+  allowedRoles?: string[];
+}) => {
   const { role, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-white dark:bg-boxdark">
-        <div className="text-center">
-          <div className="h-16 w-16 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
-          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading...</p>
-        </div>
-      </div>
-    );
+    return <Loader label="Checking your session..." />;
   }
 
   if (!role) {
@@ -62,17 +77,6 @@ function AppContent() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-white dark:bg-boxdark">
-        <div className="text-center">
-          <div className="h-16 w-16 animate-spin rounded-full border-4 border-solid border-primary border-t-transparent"></div>
-          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -106,85 +110,122 @@ function AppContent() {
         }}
       />
 
-      <Routes>
-        {/* Public Routes */}
-        <Route
-          path="/auth/signin"
-          element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignIn />}
-        />
-        <Route
-          path="/auth/signup"
-          element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignUp />}
-        />
+      {loading ? (
+        <Loader label="Loading application..." />
+      ) : (
+        <Routes>
+          <Route
+            path="/auth/signin"
+            element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignIn />}
+          />
+          <Route
+            path="/auth/signup"
+            element={role ? <Navigate to={`/${role}/dashboard`} replace /> : <SignUp />}
+          />
 
-        {/* Admin Routes */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <DefaultLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<AdminDashboardHome />} />
-          <Route path="advisors" element={<AdminAdvisorList />} />
-          <Route path="parents" element={<AdminParentList />} />
-          <Route path="children" element={<AdminChildRecords />} />
-          <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="audit-logs" element={<AuditLogs />} /> {/* ✅ Add this route */}
-          <Route path="profile" element={<Profile />} />
-        </Route>
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <DefaultLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<AdminDashboardHome />} />
 
-        {/* Advisor Routes */}
-        <Route
-          path="/advisor"
-          element={
-            <ProtectedRoute allowedRoles={['advisor']}>
-              <DefaultLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<AdvisorDashboardHome />} />
-          <Route path="children" element={<AdminChildRecords />} />
-          <Route path="measurements" element={<MeasurementsPage />} />
-          <Route path="profile" element={<Profile />} />
-        </Route>
+            <Route path="advisors" element={<AdminAdvisorList />} />
+            <Route path="advisors/add" element={<AddAdvisorPage />} />
+            <Route path="advisors/edit/:id" element={<EditAdvisorPage />} />
+            <Route path="advisors/view/:id" element={<ViewAdvisorPage />} />
 
-        {/* Parent Routes */}
-        <Route
-          path="/parent"
-          element={
-            <ProtectedRoute allowedRoles={['parent']}>
-              <DefaultLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route index element={<Navigate to="dashboard" replace />} />
-          <Route path="dashboard" element={<ParentDashboardHome />} />
-          <Route path="wellness-ai" element={<WellnessAI />} />
-          <Route path="profile" element={<Profile />} />
-        </Route>
+            <Route path="parents" element={<AdminParentList />} />
+            <Route path="parents/add" element={<AddParentPage />} />
+            <Route path="parents/edit/:id" element={<EditParentPage />} />
+            <Route path="parents/view/:id" element={<ViewParentPage />} />
 
-        {/* Not Authorized */}
-        <Route path="/not-authorized" element={<NotAuthorized />} />
+            <Route path="children" element={<AdminChildRecords />} />
+            <Route path="children/add" element={<AdminAddChildPage />} />
+            <Route path="children/edit/:id" element={<EditChildPage />} />
+            <Route path="children/view/:id" element={<ViewChildPage />} />
 
-        {/* Root Redirect */}
-        <Route
-          path="/"
-          element={
-            !role ? (
-              <Navigate to="/auth/signin" replace />
-            ) : (
-              <Navigate to={`/${role}/dashboard`} replace />
-            )
-          }
-        />
+            <Route path="measurements" element={<AdminMeasurementsPage />} />
+            <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
 
-        {/* Catch-all */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+            <Route path="appointments" element={<AdminAppointmentsList />} />
+            <Route path="appointments/add" element={<AdminAddAppointmentPage />} />
+
+            <Route path="profile" element={<Profile />} />
+          </Route>
+
+          <Route
+            path="/advisor"
+            element={
+              <ProtectedRoute allowedRoles={['advisor']}>
+                <DefaultLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<AdvisorDashboardHome />} />
+
+            <Route path="parents" element={<AdvisorParentsList />} />
+            <Route path="parents/add" element={<AddParentPage />} />
+            <Route path="parents/edit/:id" element={<EditParentPage />} />
+            <Route path="parents/view/:id" element={<ViewParentPage />} />
+
+            <Route path="children" element={<AdvisorChildrenList />} />
+            <Route path="children/add" element={<AdminAddChildPage />} />
+            <Route path="children/edit/:id" element={<EditChildPage />} />
+            <Route path="children/view/:id" element={<ViewChildPage />} />
+
+            <Route path="measurements" element={<AdminMeasurementsPage />} />
+            <Route path="measurements/add" element={<AdminAddMeasurementPage />} />
+
+            <Route path="appointments" element={<AdminAppointmentsList />} />
+            <Route path="appointments/add" element={<AdminAddAppointmentPage />} />
+
+            <Route path="profile" element={<Profile />} />
+          </Route>
+
+          <Route
+            path="/parent"
+            element={
+              <ProtectedRoute allowedRoles={['parent']}>
+                <DefaultLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<Navigate to="dashboard" replace />} />
+            <Route path="dashboard" element={<ParentDashboardHome />} />
+            <Route path="children" element={<ChildrenPage />} />
+            <Route path="add-child" element={<ParentAddChildPage />} />
+            <Route path="measurements" element={<ParentMeasurementsPage />} />
+            <Route path="add-measurement" element={<ParentAddMeasurementPage />} />
+            <Route path="growth" element={<ParentGrowthPage />} />
+            <Route path="wellness-ai" element={<WellnessAI />} />
+            <Route path="appointments" element={<ParentAppointmentsPage />} />
+            <Route path="request-appointment" element={<RequestAppointmentPage />} />
+            <Route path="profile" element={<Profile />} />
+            <Route path="notifications" element={<ParentNotificationsPage />} />
+          </Route>
+
+          <Route path="/not-authorized" element={<NotAuthorized />} />
+
+          <Route
+            path="/"
+            element={
+              !role ? (
+                <Navigate to="/auth/signin" replace />
+              ) : (
+                <Navigate to={`/${role}/dashboard`} replace />
+              )
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      )}
     </>
   );
 }

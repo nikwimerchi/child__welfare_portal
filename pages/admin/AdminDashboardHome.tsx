@@ -1,9 +1,9 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   BsPeople, BsPersonCheck, BsHeartPulse, BsShieldLock,
   BsArrowUp, BsArrowDown, BsClock, BsCalendar3,
   BsArrowRight, BsPlus, BsEye, BsArrowRepeat,
-  BsPersonAdd, BsPersonPlus, BsGraphUp
+  BsPersonAdd, BsPersonPlus
 } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import RegistrationChart from '../../src/components/RegistrationChart';
@@ -23,7 +23,7 @@ interface RecentFamily {
   created_at: string;
   village: string;
   email?: string;
-  phone?: string;
+  phone_number?: string;
 }
 
 interface DashboardStats {
@@ -35,6 +35,80 @@ interface DashboardStats {
   newThisMonth: number;
   growthRate: number;
 }
+
+interface StatCard {
+  label: string;
+  value: number | string;
+  icon: React.ReactNode;
+  color: string;
+  bg: string;
+  border: string;
+  path: string;
+  description?: string;
+}
+
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const AT_RISK_STATUSES = ['SAM', 'MAM', 'Red', 'Yellow'];
+
+/** Number of distinct children that have at least one at-risk measurement. */
+const countAtRiskChildren = async (): Promise<number> => {
+  const { data, error } = await supabase
+    .from('measurements')
+    .select('child_id')
+    .in('status', AT_RISK_STATUSES);
+
+  if (!error && data) {
+    return new Set(data.map((m: any) => m.child_id).filter(Boolean)).size;
+  }
+
+  // Fallback: count rows if child_id is not available
+  const { count } = await supabase
+    .from('measurements')
+    .select('*', { count: 'exact', head: true })
+    .in('status', AT_RISK_STATUSES);
+  return count || 0;
+};
+
+/** Registrations for the last 6 calendar months (oldest -> newest), keyed by year+month. */
+const buildChartData = async (): Promise<ChartData[]> => {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - 5 + i, 1);
+    return {
+      key: `${d.getFullYear()}-${d.getMonth()}`,
+      month: MONTH_NAMES[d.getMonth()],
+      advisors: 0,
+      families: 0,
+      children: 0,
+    };
+  });
+  const byKey = new Map(months.map(m => [m.key, m]));
+  const keyOf = (iso: string) => {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${d.getMonth()}`;
+  };
+
+  const [profilesRes, childrenRes] = await Promise.all([
+    supabase.from('profiles').select('role, created_at').gte('created_at', start.toISOString()),
+    supabase.from('children').select('created_at').gte('created_at', start.toISOString()),
+  ]);
+
+  (profilesRes.data || []).forEach((record: any) => {
+    const entry = byKey.get(keyOf(record.created_at));
+    if (!entry) return;
+    if (record.role === 'advisor') entry.advisors += 1;
+    else if (record.role === 'parent') entry.families += 1;
+  });
+
+  (childrenRes.data || []).forEach((child: any) => {
+    const entry = byKey.get(keyOf(child.created_at));
+    if (entry) entry.children += 1;
+  });
+
+  return months.map(({ key, ...m }) => m);
+};
 
 const AdminDashboardHome = () => {
   const navigate = useNavigate();
@@ -52,316 +126,305 @@ const AdminDashboardHome = () => {
   const [recentEntries, setRecentEntries] = useState<RecentFamily[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
 
-  // Fetch dashboard data
-  const fetchDashboardData = useCallback(async () => {
+  const channelNameRef = useRef(`dashboard_changes_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
+
+  const fetchDashboardData = useCallback(async (silent = false): Promise<boolean> => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
 
       const now = new Date();
       const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       const firstDayOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const userRoles = ['advisor', 'parent'];
 
       const [
-        advCount,
-        famCount,
-        childCount,
-        { data: recent },
-        { data: thisMonthUsers },
-        { data: lastMonthUsers },
+        advRes,
+        famRes,
+        childRes,
+        recentRes,
+        thisMonthRes,
+        lastMonthRes,
+        alerts,
+        chart,
       ] = await Promise.all([
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'advisor'),
+        supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'parent'),
+        supabase.from('children').select('*', { count: 'exact', head: true }),
         supabase
           .from('profiles')
-          .select('*', { count: 'exact', head: true })
-          .eq('role', 'advisor'),
-        supabase
-          .from('profiles')
-          .select('*', { count: 'exact', head: true })
-          .eq('role', 'parent'),
-        supabase
-          .from('children')
-          .select('*', { count: 'exact', head: true }),
-        supabase
-          .from('profiles')
-          .select('id, full_name, created_at, village, email, phone')
+          .select('id, full_name, created_at, village, email, phone_number')
           .eq('role', 'parent')
           .order('created_at', { ascending: false })
           .limit(10),
+        // Only advisors + parents, so it matches "Total Users"
         supabase
           .from('profiles')
           .select('*', { count: 'exact', head: true })
+          .in('role', userRoles)
           .gte('created_at', firstDayOfMonth.toISOString()),
         supabase
           .from('profiles')
           .select('*', { count: 'exact', head: true })
+          .in('role', userRoles)
           .gte('created_at', firstDayOfLastMonth.toISOString())
           .lt('created_at', firstDayOfMonth.toISOString()),
+        countAtRiskChildren(),
+        buildChartData(),
       ]);
 
-      const totalUsers = (advCount.count || 0) + (famCount.count || 0);
-      const newThisMonth = thisMonthUsers?.length || 0;
-      const lastMonthCount = lastMonthUsers?.length || 0;
+      const failed = [advRes, famRes, childRes, recentRes, thisMonthRes, lastMonthRes].find(r => r.error);
+      if (failed?.error) throw failed.error;
 
-      const growthRate = lastMonthCount > 0
-        ? ((newThisMonth - lastMonthCount) / lastMonthCount) * 100
+      const advisors = advRes.count || 0;
+      const families = famRes.count || 0;
+      const newThisMonth = thisMonthRes.count || 0;
+      const previousMonthCount = lastMonthRes.count || 0;
+
+      const growthRate = previousMonthCount > 0
+        ? ((newThisMonth - previousMonthCount) / previousMonthCount) * 100
         : newThisMonth > 0 ? 100 : 0;
 
       setStats({
-        advisors: advCount.count || 0,
-        families: famCount.count || 0,
-        children: childCount.count || 0,
-        alerts: 0,
-        totalUsers,
+        advisors,
+        families,
+        children: childRes.count || 0,
+        alerts,
+        totalUsers: advisors + families,
         newThisMonth,
         growthRate: Math.round(growthRate * 10) / 10,
       });
 
-      setRecentEntries((recent as RecentFamily[]) || []);
-      await generateChartData();
+      setRecentEntries((recentRes.data as RecentFamily[]) || []);
+      setChartData(chart);
       setLastUpdated(new Date());
-
+      return true;
     } catch (error) {
       console.error('Error loading dashboard:', error);
       toast.error('Failed to load dashboard data');
+      return false;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Generate chart data from actual registrations
-  const generateChartData = async () => {
-    try {
-      const sixMonthsAgo = new Date();
-      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-      sixMonthsAgo.setDate(1);
-      sixMonthsAgo.setHours(0, 0, 0, 0);
-
-      const { data: monthlyData, error } = await supabase
-        .from('profiles')
-        .select('role, created_at')
-        .gte('created_at', sixMonthsAgo.toISOString())
-        .order('created_at', { ascending: true });
-
-      if (error || !monthlyData) {
-        setChartData([
-          { month: 'Jan', advisors: 0, families: 0, children: 0 },
-          { month: 'Feb', advisors: 0, families: 0, children: 0 },
-          { month: 'Mar', advisors: 0, families: 0, children: 0 },
-          { month: 'Apr', advisors: 0, families: 0, children: 0 },
-          { month: 'May', advisors: 0, families: 0, children: 0 },
-          { month: 'Jun', advisors: 0, families: 0, children: 0 },
-        ]);
-        return;
-      }
-
-      const monthMap = new Map();
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-      const currentMonth = new Date().getMonth();
-      for (let i = 5; i >= 0; i--) {
-        const monthIndex = (currentMonth - i + 12) % 12;
-        const monthName = monthNames[monthIndex];
-        monthMap.set(monthName, { advisors: 0, families: 0, children: 0 });
-      }
-
-      monthlyData.forEach(record => {
-        const date = new Date(record.created_at);
-        const monthName = monthNames[date.getMonth()];
-
-        if (monthMap.has(monthName)) {
-          const entry = monthMap.get(monthName);
-          if (record.role === 'advisor') {
-            entry.advisors += 1;
-          } else if (record.role === 'parent') {
-            entry.families += 1;
-          }
-        }
-      });
-
-      const { data: childrenData } = await supabase
-        .from('children')
-        .select('created_at')
-        .gte('created_at', sixMonthsAgo.toISOString());
-
-      if (childrenData) {
-        childrenData.forEach(child => {
-          const date = new Date(child.created_at);
-          const monthName = monthNames[date.getMonth()];
-          if (monthMap.has(monthName)) {
-            monthMap.get(monthName).children += 1;
-          }
-        });
-      }
-
-      const sortedData: ChartData[] = [];
-      for (let i = 5; i >= 0; i--) {
-        const monthIndex = (currentMonth - i + 12) % 12;
-        const monthName = monthNames[monthIndex];
-        sortedData.push({
-          month: monthName,
-          ...monthMap.get(monthName)
-        });
-      }
-
-      setChartData(sortedData);
-
-    } catch (error) {
-      console.error('Error generating chart data:', error);
-    }
-  };
-
-  // Set up real-time subscription
   useEffect(() => {
     fetchDashboardData();
 
-    const subscription = supabase
-      .channel('dashboard_changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'profiles' },
-        () => {
-          fetchDashboardData();
-          toast.success('Dashboard updated with latest data', { icon: '🔄' });
-        }
-      )
-      .subscribe();
+    // Debounced refetch so bursts of changes trigger a single reload (and no loading flicker)
+    let refetchTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefetch = () => {
+      if (refetchTimer) clearTimeout(refetchTimer);
+      refetchTimer = setTimeout(() => {
+        refetchTimer = null;
+        fetchDashboardData(true);
+      }, 300);
+    };
 
-    const childrenSubscription = supabase
-      .channel('children_changes')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'children' },
-        () => fetchDashboardData()
-      )
+    const channel = supabase
+      .channel(channelNameRef.current)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'children' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'measurements' }, scheduleRefetch)
       .subscribe();
 
     return () => {
-      subscription.unsubscribe();
-      childrenSubscription.unsubscribe();
+      if (refetchTimer) clearTimeout(refetchTimer);
+      supabase.removeChannel(channel);
     };
   }, [fetchDashboardData]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
-    const diffTime = Math.abs(now.getTime() - date.getTime());
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / (1000 * 60 * 60 * 24));
 
-    if (diffDays === 0) return 'Today';
+    if (diffDays <= 0) return 'Today';
     if (diffDays === 1) return 'Yesterday';
     if (diffDays < 7) return `${diffDays} days ago`;
     return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
-  // Get color for stat cards
-  const getStatColor = (label: string) => {
-    const colors: Record<string, string> = {
-      'Advisors': 'bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400',
-      'Families': 'bg-green-100 dark:bg-green-900/20 text-green-600 dark:text-green-400',
-      'Children': 'bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400',
-      'Alerts': 'bg-yellow-100 dark:bg-yellow-900/20 text-yellow-600 dark:text-yellow-400',
-    };
-    return colors[label] || 'bg-gray-100 dark:bg-gray-700/30 text-gray-600 dark:text-gray-400';
-  };
+  const mainStatCards: StatCard[] = [
+    {
+      label: 'Advisors',
+      value: stats.advisors,
+      icon: <BsPersonCheck size={24} />,
+      color: 'text-blue-600 dark:text-blue-400',
+      bg: 'bg-blue-100 dark:bg-blue-900/20',
+      border: 'border-blue-200 dark:border-blue-800/30',
+      path: '/admin/advisors',
+      description: 'View all advisors'
+    },
+    {
+      label: 'Families',
+      value: stats.families,
+      icon: <BsPeople size={24} />,
+      color: 'text-green-600 dark:text-green-400',
+      bg: 'bg-green-100 dark:bg-green-900/20',
+      border: 'border-green-200 dark:border-green-800/30',
+      path: '/admin/parents',
+      description: 'View all families'
+    },
+    {
+      label: 'Children',
+      value: stats.children,
+      icon: <BsHeartPulse size={24} />,
+      color: 'text-red-600 dark:text-red-400',
+      bg: 'bg-red-100 dark:bg-red-900/20',
+      border: 'border-red-200 dark:border-red-800/30',
+      path: '/admin/children',
+      description: 'View all children'
+    },
+    {
+      label: 'Alerts',
+      value: stats.alerts,
+      icon: <BsShieldLock size={24} />,
+      color: 'text-yellow-600 dark:text-yellow-400',
+      bg: 'bg-yellow-100 dark:bg-yellow-900/20',
+      border: 'border-yellow-200 dark:border-yellow-800/30',
+      path: '/admin/measurements',
+      description: 'View at-risk children'
+    },
+  ];
 
-  const getStatIcon = (label: string) => {
-    const icons: Record<string, React.ReactNode> = {
-      'Advisors': <BsPersonCheck size={20} />,
-      'Families': <BsPeople size={20} />,
-      'Children': <BsHeartPulse size={20} />,
-      'Alerts': <BsShieldLock size={20} />,
-    };
-    return icons[label] || <BsPeople size={20} />;
+  const additionalStatCards: StatCard[] = [
+    {
+      label: 'Total Users',
+      value: stats.totalUsers,
+      icon: <BsPeople size={24} />,
+      color: 'text-purple-600 dark:text-purple-400',
+      bg: 'bg-purple-100 dark:bg-purple-900/20',
+      border: 'border-purple-200 dark:border-purple-800/30',
+      path: '/admin/parents',
+      description: 'Advisors and parents'
+    },
+    {
+      label: 'New This Month',
+      value: stats.newThisMonth,
+      icon: <BsCalendar3 size={24} />,
+      color: 'text-indigo-600 dark:text-indigo-400',
+      bg: 'bg-indigo-100 dark:bg-indigo-900/20',
+      border: 'border-indigo-200 dark:border-indigo-800/30',
+      path: '#',
+      description: 'New advisors and parents'
+    },
+    {
+      label: 'Growth Rate',
+      value: `${stats.growthRate}%`,
+      icon: stats.growthRate >= 0 ? <BsArrowUp size={24} /> : <BsArrowDown size={24} />,
+      color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
+      bg: stats.growthRate >= 0 ? 'bg-green-100 dark:bg-green-900/20' : 'bg-red-100 dark:bg-red-900/20',
+      border: stats.growthRate >= 0 ? 'border-green-200 dark:border-green-800/30' : 'border-red-200 dark:border-red-800/30',
+      path: '#',
+      description: 'Compared to last month'
+    },
+    {
+      label: 'Last Updated',
+      value: lastUpdated.toLocaleTimeString(),
+      icon: <BsClock size={24} />,
+      color: 'text-gray-600 dark:text-gray-400',
+      bg: 'bg-gray-100 dark:bg-gray-700/30',
+      border: 'border-gray-200 dark:border-gray-700/30',
+      path: '#',
+      description: 'Data last refreshed'
+    },
+  ];
+
+  const quickStats = [
+    { label: 'Advisors', value: stats.advisors, color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-900/20', path: '/admin/advisors' },
+    { label: 'Parents', value: stats.families, color: 'text-green-600 dark:text-green-400', bg: 'bg-green-50 dark:bg-green-900/20', path: '/admin/parents' },
+    { label: 'Children', value: stats.children, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-50 dark:bg-red-900/20', path: '/admin/children' },
+    { label: 'Alerts', value: stats.alerts, color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-50 dark:bg-yellow-900/20', path: '/admin/measurements' },
+    { label: 'Total Users', value: stats.totalUsers, color: 'text-purple-600 dark:text-purple-400', bg: 'bg-purple-50 dark:bg-purple-900/20', path: '/admin/parents' },
+    { label: 'Growth', value: `${stats.growthRate}%`, color: stats.growthRate >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400', bg: stats.growthRate >= 0 ? 'bg-green-50 dark:bg-green-900/20' : 'bg-red-50 dark:bg-red-900/20', path: '' },
+  ];
+
+  const handleRefresh = async () => {
+    const ok = await fetchDashboardData();
+    if (ok) toast.success('Dashboard refreshed');
   };
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
-      {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-black dark:text-white md:text-3xl">
-            Dashboard
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => {
-              fetchDashboardData();
-              toast.success('Dashboard refreshed');
-            }}
-            disabled={loading}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
-          >
-            <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <button
-            onClick={() => navigate('/admin/advisors')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:border-strokedark dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
-          >
-            <BsPersonAdd size={18} />
-            Advisors
-          </button>
-          <button
-            onClick={() => navigate('/admin/parents/list')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-green-600 transition-colors hover:bg-green-50 dark:border-strokedark dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
-          >
-            <BsPersonPlus size={18} />
-            Parents
-          </button>
-          <button
-            onClick={() => navigate('/admin/children/add')}
-            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90"
-          >
-            <BsPlus size={20} />
-            Add Child
-          </button>
-          <button
-            onClick={() => navigate('/admin/reports')}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
-          >
-            <BsEye size={18} />
-            View Reports
-          </button>
-        </div>
-      </div>
-
-      {/* Quick Stats Summary - 6 Column Grid */}
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:grid-cols-6">
-        {['Advisors', 'Families', 'Children', 'Alerts', 'Total Users', 'Growth'].map((label, index) => {
-          const value = index === 0 ? stats.advisors :
-            index === 1 ? stats.families :
-              index === 2 ? stats.children :
-                index === 3 ? stats.alerts :
-                  index === 4 ? stats.totalUsers :
-                    `${stats.growthRate}%`;
-
-          const isGrowth = index === 5;
-          const isNegative = isGrowth && stats.growthRate < 0;
-
-          return (
-            <div
-              key={index}
-              className="rounded-xl border border-stroke bg-white p-3 text-center shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark"
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-4 dark:bg-transparent md:p-6 2xl:p-10">
+      <div className="relative mb-6 overflow-hidden rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-white to-blue-50 p-5 shadow-sm dark:border-strokedark dark:from-boxdark dark:via-boxdark dark:to-slate-900 md:p-7">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-40 w-40 rounded-full bg-blue-100/60 blur-3xl dark:bg-blue-900/20" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+              Dashboard
+            </h1>
+          </div>
+          <div className="relative grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-5">
+            <button
+              onClick={handleRefresh}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 disabled:opacity-50"
             >
-              <p className="text-[10px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                {label}
-              </p>
-              <p className={`text-xl font-bold ${isNegative ? 'text-red-600 dark:text-red-400' : isGrowth ? 'text-green-600 dark:text-green-400' : 'text-black dark:text-white'}`}>
-                {loading ? '...' : value}
-              </p>
-            </div>
-          );
-        })}
+              <BsArrowRepeat className={`${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+
+            <button
+              onClick={() => navigate('/admin/advisors')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-blue-200 bg-white px-3 py-2.5 text-sm font-semibold text-blue-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-blue-50 dark:border-blue-800/40 dark:bg-boxdark dark:text-blue-400 dark:hover:bg-blue-900/20"
+            >
+              <BsPersonAdd size={18} />
+              Advisors
+            </button>
+
+            <button
+              onClick={() => navigate('/admin/parents')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-green-200 bg-white px-3 py-2.5 text-sm font-semibold text-green-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-green-50 dark:border-green-800/40 dark:bg-boxdark dark:text-green-400 dark:hover:bg-green-900/20"
+            >
+              <BsPersonPlus size={18} />
+              Parents
+            </button>
+
+            <button
+              onClick={() => navigate('/admin/children')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-primary/30 bg-white px-3 py-2.5 text-sm font-semibold text-primary shadow-sm transition-all hover:-translate-y-0.5 hover:bg-primary/5 dark:border-primary/40 dark:bg-boxdark dark:text-primary/80 dark:hover:bg-primary/10"
+            >
+              <BsPlus size={18} />
+              Child
+            </button>
+
+            <button
+              onClick={() => navigate('/admin/measurements')}
+              className="flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary hover:text-primary dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              <BsEye size={18} />
+              View Reports
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Main Stats Cards - 4 Column Grid */}
-      <div className="grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
-        {statCards.map((card, i) => (
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
+        {quickStats.map((stat, index) => (
+          <div
+            key={index}
+            onClick={() => stat.path && navigate(stat.path)}
+            className={`group rounded-xl border border-stroke ${stat.bg} p-3 text-center shadow-sm transition-all dark:border-strokedark dark:bg-boxdark ${stat.path ? 'cursor-pointer hover:-translate-y-1 hover:shadow-md' : ''}`}
+          >
+            <p className="text-[10px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              {stat.label}
+            </p>
+            <p className={`text-xl font-bold ${stat.color}`}>
+              {loading ? '...' : stat.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+        {mainStatCards.map((card, i) => (
           <div
             key={i}
-            className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark"
+            onClick={() => navigate(card.path)}
+            className={`group cursor-pointer rounded-2xl border ${card.border} bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg dark:bg-boxdark md:p-6`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${card.bg} ${card.color} transition-transform duration-300 group-hover:scale-110`}>
               {card.icon}
             </div>
             <div className="mt-3">
@@ -371,19 +434,22 @@ const AdminDashboardHome = () => {
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400">
                 {card.label}
               </span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">
+                {card.description}
+              </span>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Additional Stats Cards - 4 Column Grid */}
-      <div className="mt-4 grid grid-cols-2 gap-4 md:gap-6 xl:grid-cols-4">
-        {additionalStats.map((card, i) => (
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 xl:grid-cols-4">
+        {additionalStatCards.map((card, i) => (
           <div
             key={`extra-${i}`}
-            className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark"
+            onClick={() => card.path !== '#' && navigate(card.path)}
+            className={`rounded-2xl border ${card.border} bg-white p-5 shadow-sm transition-all duration-300 ${card.path !== '#' ? 'cursor-pointer hover:-translate-y-1 hover:shadow-lg' : ''} dark:bg-boxdark md:p-6`}
           >
-            <div className={`flex h-12 w-12 items-center justify-center rounded-full ${card.bg} ${card.color}`}>
+            <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${card.bg} ${card.color}`}>
               {card.icon}
             </div>
             <div className="mt-3">
@@ -393,14 +459,15 @@ const AdminDashboardHome = () => {
               <span className="block text-sm font-medium text-gray-500 dark:text-gray-400">
                 {card.label}
               </span>
+              <span className="text-xs text-gray-400 dark:text-gray-500">
+                {card.description}
+              </span>
             </div>
           </div>
         ))}
       </div>
 
-      {/* Chart and Recent Parents */}
       <div className="mt-6 grid grid-cols-12 gap-6">
-        {/* Chart Section */}
         <div className="col-span-12 xl:col-span-8">
           <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark">
             <div className="flex items-center justify-between mb-4">
@@ -428,7 +495,6 @@ const AdminDashboardHome = () => {
           </div>
         </div>
 
-        {/* Recent Parents Section */}
         <div className="col-span-12 xl:col-span-4">
           <div className="rounded-xl border border-stroke bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md dark:border-strokedark dark:bg-boxdark">
             <div className="flex items-center justify-between mb-4">
@@ -436,7 +502,7 @@ const AdminDashboardHome = () => {
                 Recent Families
               </h3>
               <button
-                onClick={() => navigate('/admin/parents/list')}
+                onClick={() => navigate('/admin/parents')}
                 className="flex items-center gap-1 text-sm text-primary transition-colors hover:text-primary/80"
               >
                 View All
@@ -445,7 +511,7 @@ const AdminDashboardHome = () => {
             </div>
 
             <div className="flex flex-col gap-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
-              {loading ? (
+              {loading && recentEntries.length === 0 ? (
                 <div className="flex justify-center py-8">
                   <div className="h-8 w-8 animate-spin rounded-full border-b-2 border-primary"></div>
                 </div>
@@ -453,8 +519,8 @@ const AdminDashboardHome = () => {
                 recentEntries.map((family) => (
                   <div
                     key={family.id}
+                    onClick={() => navigate(`/admin/parents/view/${family.id}`)}
                     className="flex items-center justify-between border-b border-stroke pb-3 last:border-0 hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50 p-2 rounded-lg transition-all cursor-pointer"
-                    onClick={() => navigate(`/admin/parents/${family.id}`)}
                   >
                     <div className="flex-1 pr-2 min-w-0">
                       <h5 className="truncate text-sm font-medium text-black dark:text-white">
@@ -472,11 +538,8 @@ const AdminDashboardHome = () => {
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="block text-[10px] text-gray-400 dark:text-gray-500">
-                        {formatDate(family.created_at)}
-                      </span>
                       <span className="text-[10px] text-gray-400 dark:text-gray-500">
-                        {new Date(family.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                        {formatDate(family.created_at)}
                       </span>
                     </div>
                   </div>
@@ -494,10 +557,9 @@ const AdminDashboardHome = () => {
         </div>
       </div>
 
-      {/* Footer */}
       <div className="mt-6 flex flex-col items-center justify-between gap-2 border-t border-stroke pt-4 dark:border-strokedark sm:flex-row">
         <p className="text-xs text-gray-400 dark:text-gray-500">
-          © 2026 CWPortal • All rights reserved
+          © {new Date().getFullYear()} CWPortal • All rights reserved
         </p>
         <p className="text-xs text-gray-400 dark:text-gray-500">
           Last updated: {lastUpdated.toLocaleString()}
@@ -506,76 +568,5 @@ const AdminDashboardHome = () => {
     </div>
   );
 };
-
-// Stat cards data
-const statCards = [
-  {
-    label: 'Advisors',
-    value: 5,
-    icon: <BsPersonCheck className="text-blue-600 dark:text-blue-400" size={24} />,
-    color: 'text-blue-600 dark:text-blue-400',
-    bg: 'bg-blue-100 dark:bg-blue-900/20',
-    border: 'border-blue-200 dark:border-blue-800/30'
-  },
-  {
-    label: 'Families',
-    value: 6,
-    icon: <BsPeople className="text-green-600 dark:text-green-400" size={24} />,
-    color: 'text-green-600 dark:text-green-400',
-    bg: 'bg-green-100 dark:bg-green-900/20',
-    border: 'border-green-200 dark:border-green-800/30'
-  },
-  {
-    label: 'Children',
-    value: 6,
-    icon: <BsHeartPulse className="text-red-600 dark:text-red-400" size={24} />,
-    color: 'text-red-600 dark:text-red-400',
-    bg: 'bg-red-100 dark:bg-red-900/20',
-    border: 'border-red-200 dark:border-red-800/30'
-  },
-  {
-    label: 'Alerts',
-    value: 0,
-    icon: <BsShieldLock className="text-yellow-600 dark:text-yellow-400" size={24} />,
-    color: 'text-yellow-600 dark:text-yellow-400',
-    bg: 'bg-yellow-100 dark:bg-yellow-900/20',
-    border: 'border-yellow-200 dark:border-yellow-800/30'
-  },
-];
-
-const additionalStats = [
-  {
-    label: 'Total Users',
-    value: 11,
-    icon: <BsPeople className="text-purple-600 dark:text-purple-400" size={24} />,
-    color: 'text-purple-600 dark:text-purple-400',
-    bg: 'bg-purple-100 dark:bg-purple-900/20',
-    border: 'border-purple-200 dark:border-purple-800/30'
-  },
-  {
-    label: 'New This Month',
-    value: 0,
-    icon: <BsCalendar3 className="text-indigo-600 dark:text-indigo-400" size={24} />,
-    color: 'text-indigo-600 dark:text-indigo-400',
-    bg: 'bg-indigo-100 dark:bg-indigo-900/20',
-    border: 'border-indigo-200 dark:border-indigo-800/30'
-  },
-  {
-    label: 'Growth Rate',
-    value: '0%',
-    icon: <BsGraphUp className="text-green-600 dark:text-green-400" size={24} />,
-    color: 'text-green-600 dark:text-green-400',
-    bg: 'bg-green-100 dark:bg-green-900/20',
-    border: 'border-green-200 dark:border-green-800/30'
-  },
-  {
-    label: 'Last Updated',
-    value: '13:23:14',
-    icon: <BsClock className="text-gray-600 dark:text-gray-400" size={24} />,
-    color: 'text-gray-600 dark:text-gray-400',
-    bg: 'bg-gray-100 dark:bg-gray-700/30',
-    border: 'border-gray-200 dark:border-gray-700/30'
-  },
-];
 
 export default AdminDashboardHome;

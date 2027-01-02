@@ -1,10 +1,11 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
-  BsPeople, BsSearch, BsPlus, BsDownload, BsEye,
-  BsPencil, BsTrash, BsChevronLeft, BsChevronRight,
-  BsFilter, BsGrid, BsList, BsPerson, BsEnvelope,
-  BsTelephone, BsGeoAlt, BsCheckCircle, BsXCircle,
-  BsClock, BsArrowUp, BsArrowDown, BsThreeDotsVertical
+  BsPeople, BsSearch, BsDownload, BsEye, BsPencil, BsTrash,
+  BsChevronLeft, BsChevronRight, BsFilter, BsPerson, BsEnvelope,
+  BsTelephone, BsGeoAlt, BsCheckCircle, BsXCircle, BsClock,
+  BsPersonPlus, BsPersonCircle, BsBuildings, BsCalendar3,
+  BsInfoCircle, BsChevronUp, BsChevronDown, BsThreeDotsVertical,
+  BsKey, BsXLg
 } from 'react-icons/bs';
 import { supabase } from '../../utils/supabaseClient';
 import { toast } from 'react-hot-toast';
@@ -15,6 +16,8 @@ interface Parent {
   full_name: string;
   email: string;
   phone: string;
+  phone_number?: string;
+  cell?: string;
   village: string;
   sector: string;
   district: string;
@@ -23,8 +26,7 @@ interface Parent {
   created_at: string;
   updated_at: string;
   nid?: string;
-  gender?: string;
-  dob?: string;
+  national_id?: string;
 }
 
 interface FilterOptions {
@@ -32,110 +34,119 @@ interface FilterOptions {
   search: string;
   sortBy: string;
   sortOrder: 'asc' | 'desc';
+  district: string;
+  sector: string;
+  village: string;
+  dateRange: 'all' | 'week' | 'month' | 'year';
 }
 
 const AdminParentList = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [parents, setParents] = useState<Parent[]>([]);
-  const [filteredParents, setFilteredParents] = useState<Parent[]>([]);
-  const [filters, setFilters] = useState<FilterOptions>({
-    status: 'all',
-    search: '',
-    sortBy: 'created_at',
-    sortOrder: 'desc'
-  });
   const [currentPage, setCurrentPage] = useState(1);
   const [totalParents, setTotalParents] = useState(0);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('list');
   const [selectedParents, setSelectedParents] = useState<string[]>([]);
-  const itemsPerPage = 10;
+  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  // Stats
+  const [filters, setFilters] = useState<FilterOptions>({
+    status: 'all', search: '', sortBy: 'created_at', sortOrder: 'desc',
+    district: '', sector: '', village: '', dateRange: 'all',
+  });
+  const [showFilters, setShowFilters] = useState(false);
+
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const [resetTarget, setResetTarget] = useState<Parent | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [isSendingLink, setIsSendingLink] = useState(false);
+
   const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    inactive: 0,
-    pending: 0,
-    withChildren: 0,
-    noChildren: 0
+    total: 0, active: 0, inactive: 0, pending: 0, withChildren: 0, noChildren: 0,
   });
 
-  // Fetch parents data
+  const itemsPerPage = 10;
+  const channelNameRef = useRef(`parent_changes_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`);
+
+  const buildQuery = useCallback(() => {
+    let query = supabase.from('profiles').select('*', { count: 'exact' }).eq('role', 'parent');
+
+    if (filters.search.trim()) {
+      const term = `%${filters.search.trim()}%`;
+      query = query.or(`full_name.ilike.${term},email.ilike.${term},phone_number.ilike.${term},national_id.ilike.${term}`);
+    }
+    if (filters.status !== 'all') query = query.eq('status', filters.status);
+    if (filters.district) query = query.eq('district', filters.district);
+    if (filters.sector) query = query.eq('sector', filters.sector);
+    if (filters.village) query = query.ilike('village', `%${filters.village}%`);
+
+    if (filters.dateRange !== 'all') {
+      const now = new Date();
+      const cutoff = new Date();
+      switch (filters.dateRange) {
+        case 'week': cutoff.setDate(now.getDate() - 7); break;
+        case 'month': cutoff.setMonth(now.getMonth() - 1); break;
+        case 'year': cutoff.setFullYear(now.getFullYear() - 1); break;
+      }
+      query = query.gte('created_at', cutoff.toISOString());
+    }
+    return query.order(filters.sortBy, { ascending: filters.sortOrder === 'asc' });
+  }, [filters]);
+
   const fetchParents = useCallback(async () => {
     try {
       setLoading(true);
-
-      let query = supabase
-        .from('profiles')
-        .select('*', { count: 'exact' })
-        .eq('role', 'parent');
-
-      // Apply status filter
-      if (filters.status !== 'all') {
-        query = query.eq('status', filters.status);
-      }
-
-      // Apply search
-      if (filters.search) {
-        query = query.or(
-          `full_name.ilike.%${filters.search}%,` +
-          `email.ilike.%${filters.search}%,` +
-          `phone.ilike.%${filters.search}%,` +
-          `nid.ilike.%${filters.search}%`
-        );
-      }
-
-      // Apply sorting
-      query = query.order(filters.sortBy, { ascending: filters.sortOrder === 'asc' });
-
-      // Apply pagination
+      const query = buildQuery();
       const from = (currentPage - 1) * itemsPerPage;
       const to = from + itemsPerPage - 1;
-      query = query.range(from, to);
-
-      const { data, error, count } = await query;
+      const { data, error, count } = await query.range(from, to);
 
       if (error) throw error;
 
-      // Get children counts for each parent
-      const parentsWithChildren = await Promise.all(
-        (data || []).map(async (parent) => {
-          const { count: childrenCount } = await supabase
-            .from('children')
-            .select('*', { count: 'exact', head: true })
-            .eq('parent_id', parent.id);
+      const parentIds = (data || []).map(p => p.id);
+      let childrenCountMap: Record<string, number> = {};
 
-          return {
-            ...parent,
-            children_count: childrenCount || 0
-          };
-        })
-      );
+      if (parentIds.length > 0) {
+        const { data: childrenData, error: childrenError } = await supabase
+          .from('children').select('parent_id').in('parent_id', parentIds);
+        if (childrenError) throw childrenError;
+        childrenCountMap = (childrenData || []).reduce((acc, child) => {
+          acc[child.parent_id] = (acc[child.parent_id] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+      }
+
+      const parentsWithChildren: Parent[] = (data || []).map(parent => ({
+        ...parent,
+        children_count: childrenCountMap[parent.id] || 0,
+        phone: parent.phone_number || parent.phone || '',
+        nid: parent.national_id || parent.nid || '',
+        cell: parent.cell || '',
+        village: parent.village || 'N/A',
+        sector: parent.sector || 'N/A',
+        district: parent.district || 'N/A',
+        status: parent.status || 'active',
+      }));
 
       setParents(parentsWithChildren);
-      setFilteredParents(parentsWithChildren);
       setTotalParents(count || 0);
-
-      // Update stats
-      await fetchStats();
-
     } catch (error) {
       console.error('Error fetching parents:', error);
       toast.error('Failed to load parents');
     } finally {
       setLoading(false);
     }
-  }, [filters, currentPage]);
+  }, [currentPage, filters, buildQuery]);
 
-  // Fetch stats
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
       const [
-        { count: total },
-        { count: active },
-        { count: inactive },
-        { count: pending },
+        { count: total }, { count: active }, { count: inactive }, { count: pending }
       ] = await Promise.all([
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'parent'),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'parent').eq('status', 'active'),
@@ -143,112 +154,231 @@ const AdminParentList = () => {
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'parent').eq('status', 'pending'),
       ]);
 
-      // Get parents with children
-      const { data: parents } = await supabase
-        .from('profiles')
-        .select('id')
-        .eq('role', 'parent');
+      const { data: parentsData, error: parentsError } = await supabase.from('profiles').select('id').eq('role', 'parent');
+      if (parentsError) throw parentsError;
 
+      const allParentIds = parentsData.map(p => p.id);
       let withChildren = 0;
       let noChildren = 0;
 
-      if (parents) {
-        for (const parent of parents) {
-          const { count } = await supabase
-            .from('children')
-            .select('*', { count: 'exact', head: true })
-            .eq('parent_id', parent.id);
-
-          if (count && count > 0) {
-            withChildren++;
-          } else {
-            noChildren++;
-          }
-        }
+      if (allParentIds.length > 0) {
+        const { data: childrenData, error: childrenError } = await supabase
+          .from('children').select('parent_id').in('parent_id', allParentIds);
+        if (childrenError) throw childrenError;
+        const parentIdsWithChildren = new Set(childrenData.map(c => c.parent_id));
+        withChildren = parentIdsWithChildren.size;
+        noChildren = allParentIds.length - withChildren;
       }
 
-      setStats({
-        total: total || 0,
-        active: active || 0,
-        inactive: inactive || 0,
-        pending: pending || 0,
-        withChildren,
-        noChildren
-      });
-
+      setStats({ total: total || 0, active: active || 0, inactive: inactive || 0, pending: pending || 0, withChildren, noChildren });
     } catch (error) {
       console.error('Error fetching stats:', error);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchParents();
-  }, [fetchParents]);
+    const channel = supabase
+      .channel(channelNameRef.current)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'role=eq.parent' }, () => { fetchParents(); fetchStats(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'children' }, () => { fetchParents(); fetchStats(); })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [fetchParents, fetchStats]);
 
-  // Handle search
-  const handleSearch = (value: string) => {
-    setFilters(prev => ({ ...prev, search: value }));
-    setCurrentPage(1);
+  useEffect(() => { fetchStats(); }, [fetchStats]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpenDropdownId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!resetTarget) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeResetModal(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [resetTarget, isResetting, isSendingLink]);
+
+  const handlePageChange = (page: number) => setCurrentPage(page);
+  const handleSearch = (value: string) => { setFilters(prev => ({ ...prev, search: value })); setCurrentPage(1); };
+  const updateFilter = (key: keyof FilterOptions, value: any) => { setFilters(prev => ({ ...prev, [key]: value })); setCurrentPage(1); };
+  const clearFilters = () => {
+    setFilters({ status: 'all', search: '', sortBy: 'created_at', sortOrder: 'desc', district: '', sector: '', village: '', dateRange: 'all' });
+    setSelectedParents([]);
+    setShowFilters(false);
   };
 
-  // Handle status filter
-  const handleStatusFilter = (status: string) => {
-    setFilters(prev => ({ ...prev, status }));
-    setCurrentPage(1);
+  const handleDelete = async (id: string, name: string) => {
+    setOpenDropdownId(null);
+    const childCount = parents.find(p => p.id === id)?.children_count || 0;
+    const confirmMsg = childCount > 0
+      ? `Parent "${name}" has ${childCount} child record(s). Deleting will also remove all associated child records. Are you sure?`
+      : `Are you sure you want to delete parent "${name}"?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      setIsDeleting(true);
+      const toastId = toast.loading(`Deleting parent "${name}"...`);
+      if (childCount > 0) {
+        const { error: childrenError } = await supabase.from('children').delete().eq('parent_id', id);
+        if (childrenError) throw childrenError;
+      }
+      const { error } = await supabase.from('profiles').delete().eq('id', id);
+      if (error) throw error;
+      toast.success(`Parent "${name}" deleted successfully`, { id: toastId });
+      await fetchParents();
+      await fetchStats();
+    } catch (error: any) {
+      toast.error(`Error deleting parent: ${error.message}`, { id: toast.loading('Deleting...') });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
-  // Handle sort
-  const handleSort = (field: string) => {
-    setFilters(prev => ({
-      ...prev,
-      sortBy: field,
-      sortOrder: prev.sortBy === field && prev.sortOrder === 'asc' ? 'desc' : 'asc'
-    }));
+  const handleBulkDelete = async () => {
+    if (selectedParents.length === 0) return;
+    const totalChildren = selectedParents.reduce((sum, id) => sum + (parents.find(p => p.id === id)?.children_count || 0), 0);
+    const confirmMsg = totalChildren > 0
+      ? `Selected parents have ${totalChildren} child record(s). Deleting will also remove all associated child records. Are you sure?`
+      : `Are you sure you want to delete ${selectedParents.length} parent(s)?`;
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      setIsDeleting(true);
+      const toastId = toast.loading(`Deleting ${selectedParents.length} parent(s)...`);
+      if (totalChildren > 0) {
+        const { error: childrenError } = await supabase.from('children').delete().in('parent_id', selectedParents);
+        if (childrenError) throw childrenError;
+      }
+      const { error } = await supabase.from('profiles').delete().in('id', selectedParents);
+      if (error) throw error;
+      toast.success(`${selectedParents.length} parent(s) deleted successfully`, { id: toastId });
+      setSelectedParents([]);
+      await fetchParents();
+      await fetchStats();
+    } catch (error: any) {
+      toast.error(`Error deleting parents: ${error.message}`, { id: toast.loading('Deleting...') });
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
-  // Handle page change
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
+  const openResetModal = (parent: Parent) => {
+    setOpenDropdownId(null);
+    setResetTarget(parent);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setShowNewPassword(false);
   };
 
-  // Handle export
+  const closeResetModal = () => {
+    if (isResetting || isSendingLink) return;
+    setResetTarget(null);
+    setNewPassword('');
+    setConfirmNewPassword('');
+    setShowNewPassword(false);
+  };
+
+  const handleCopyPassword = async () => {
+    if (!newPassword) return;
+    try {
+      await navigator.clipboard.writeText(newPassword);
+      toast.success('Password copied');
+    } catch {
+      toast.error('Could not copy password');
+    }
+  };
+
+  const handleSetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    if (newPassword.length < 8) return toast.error('Password must be at least 8 characters.');
+    if (newPassword !== confirmNewPassword) return toast.error('Passwords do not match.');
+
+    setIsResetting(true);
+    const toastId = toast.loading('Updating password...');
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-reset-password', {
+        body: { user_id: resetTarget.id, password: newPassword },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast.success(`Password updated for ${resetTarget.full_name}`, { id: toastId });
+      closeResetModal();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to update password.', { id: toastId });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  const handleSendResetLink = async () => {
+    if (!resetTarget || !resetTarget.email) return toast.error('This parent has no email address.');
+    setIsSendingLink(true);
+    const toastId = toast.loading('Sending reset link...');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(resetTarget.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success(`Reset link sent to ${resetTarget.email}`, { id: toastId });
+      closeResetModal();
+    } catch (error: any) {
+      toast.error(error.message || 'Failed to send reset link.', { id: toastId });
+    } finally {
+      setIsSendingLink(false);
+    }
+  };
+
   const handleExport = async () => {
     try {
       toast.loading('Exporting data...');
+      const { data, error } = await buildQuery();
+      if (error) throw error;
+      if (!data) return;
 
-      const { data } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('role', 'parent');
-
-      if (data) {
-        // Create CSV
-        const headers = ['ID', 'Name', 'Email', 'Phone', 'Village', 'Status', 'Children', 'Created At'];
-        const csvData = data.map(p => [
-          p.id,
-          p.full_name,
-          p.email || '',
-          p.phone || '',
-          p.village || '',
-          p.status || 'active',
-          p.children_count || 0,
-          new Date(p.created_at).toLocaleDateString()
-        ]);
-
-        const csv = [headers.join(','), ...csvData.map(row => row.join(','))].join('\n');
-
-        // Download
-        const blob = new Blob([csv], { type: 'text/csv' });
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `parents_${new Date().toISOString().split('T')[0]}.csv`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-
-        toast.dismiss();
-        toast.success('Export completed!');
+      const parentIds = data.map(p => p.id);
+      let childrenCountMap: Record<string, number> = {};
+      if (parentIds.length > 0) {
+        const { data: childrenData } = await supabase.from('children').select('parent_id').in('parent_id', parentIds);
+        childrenCountMap = (childrenData || []).reduce((acc, child) => {
+          acc[child.parent_id] = (acc[child.parent_id] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
       }
+
+      const headers = ['ID', 'Name', 'Email', 'Phone', 'Cell', 'Village', 'Sector', 'District', 'Status', 'Children', 'Created At'];
+      const rows = data.map(p => [
+        p.id,
+        p.full_name || '',
+        p.email || '',
+        p.phone_number || p.phone || '', // FIXED: Map to phone_number
+        p.cell || '',
+        p.village || '',
+        p.sector || '',
+        p.district || '',
+        p.status || 'active',
+        childrenCountMap[p.id] || 0,
+        p.created_at ? new Date(p.created_at).toLocaleDateString() : '',
+      ]);
+
+      const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `parents_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      toast.dismiss();
+      toast.success('Export completed!');
     } catch (error) {
       console.error('Error exporting:', error);
       toast.dismiss();
@@ -256,325 +386,491 @@ const AdminParentList = () => {
     }
   };
 
-  // Get status badge
-  const getStatusBadge = (status: string) => {
-    const statusMap = {
-      active: { label: 'Active', color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400', icon: <BsCheckCircle size={12} /> },
-      inactive: { label: 'Inactive', color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400', icon: <BsXCircle size={12} /> },
-      pending: { label: 'Pending', color: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400', icon: <BsClock size={12} /> },
-    };
-    return statusMap[status as keyof typeof statusMap] || statusMap.pending;
+  const toggleRow = (id: string) => {
+    setExpandedRows(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(id)) newSet.delete(id);
+      else newSet.add(id);
+      return newSet;
+    });
   };
 
-  // Stat cards
-  const statCards = [
-    { label: 'Total', value: stats.total, icon: <BsPeople className="text-blue-600 dark:text-blue-400" size={20} />, color: 'bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' },
-    { label: 'Active', value: stats.active, icon: <BsCheckCircle className="text-green-600 dark:text-green-400" size={20} />, color: 'bg-green-100 dark:bg-green-900/20 text-green-600 dark:text-green-400' },
-    { label: 'Inactive', value: stats.inactive, icon: <BsXCircle className="text-red-600 dark:text-red-400" size={20} />, color: 'bg-red-100 dark:bg-red-900/20 text-red-600 dark:text-red-400' },
-    { label: 'New This Month', value: '0', icon: <BsClock className="text-purple-600 dark:text-purple-400" size={20} />, color: 'bg-purple-100 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' },
-    { label: 'With Children', value: stats.withChildren, icon: <BsPeople className="text-indigo-600 dark:text-indigo-400" size={20} />, color: 'bg-indigo-100 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400' },
-    { label: 'No Children', value: stats.noChildren, icon: <BsPerson className="text-gray-600 dark:text-gray-400" size={20} />, color: 'bg-gray-100 dark:bg-gray-700/30 text-gray-600 dark:text-gray-400' },
-  ];
+  const handleSelectAll = () => {
+    if (selectedParents.length === parents.length) setSelectedParents([]);
+    else setSelectedParents(parents.map(p => p.id));
+  };
+
+  const handleSelect = (id: string) => {
+    setSelectedParents(prev => prev.includes(id) ? prev.filter(pid => pid !== id) : [...prev, id]);
+  };
 
   const totalPages = Math.ceil(totalParents / itemsPerPage);
+  const hasActiveFilters = filters.status !== 'all' || filters.search || filters.district || filters.sector || filters.village || filters.dateRange !== 'all';
+
+  const statCards = [
+    { label: 'Total', value: stats.total, icon: BsPeople, color: 'blue' },
+    { label: 'Active', value: stats.active, icon: BsCheckCircle, color: 'green' },
+    { label: 'Inactive', value: stats.inactive, icon: BsXCircle, color: 'red' },
+    { label: 'Pending', value: stats.pending, icon: BsClock, color: 'purple' },
+    { label: 'With Children', value: stats.withChildren, icon: BsPersonCircle, color: 'indigo' },
+    { label: 'No Children', value: stats.noChildren, icon: BsPerson, color: 'gray' },
+  ];
+
+  const getColorClasses = (color: string) => {
+    const colors: Record<string, { bg: string; text: string; darkBg: string; darkText: string }> = {
+      blue: { bg: 'bg-blue-100', text: 'text-blue-600', darkBg: 'dark:bg-blue-900/20', darkText: 'dark:text-blue-400' },
+      green: { bg: 'bg-green-100', text: 'text-green-600', darkBg: 'dark:bg-green-900/20', darkText: 'dark:text-green-400' },
+      red: { bg: 'bg-red-100', text: 'text-red-600', darkBg: 'dark:bg-red-900/20', darkText: 'dark:text-red-400' },
+      purple: { bg: 'bg-purple-100', text: 'text-purple-600', darkBg: 'dark:bg-purple-900/20', darkText: 'dark:text-purple-400' },
+      indigo: { bg: 'bg-indigo-100', text: 'text-indigo-600', darkBg: 'dark:bg-indigo-900/20', darkText: 'dark:text-indigo-400' },
+      gray: { bg: 'bg-gray-100', text: 'text-gray-600', darkBg: 'dark:bg-gray-800', darkText: 'dark:text-gray-400' },
+    };
+    return colors[color] || colors.blue;
+  };
+
+  const modalInputClass = "w-full rounded-lg border border-stroke bg-gray-50 px-4 py-2.5 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white";
 
   return (
-    <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
+    <div className="mx-auto max-w-screen-2xl bg-slate-50/60 p-3 dark:bg-transparent sm:p-4 md:p-6 2xl:p-10">
+
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-black dark:text-white md:text-3xl">
-            Parents
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            {totalParents} registered family heads in the system.
-          </p>
+          <h2 className="text-xl font-bold text-black dark:text-white sm:text-2xl">Parents</h2>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           <button
             onClick={handleExport}
-            className="flex items-center gap-2 rounded-lg border border-stroke bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-stroke bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors dark:border-strokedark dark:bg-boxdark dark:text-gray-300 dark:hover:bg-gray-800 sm:px-4 sm:py-2.5"
           >
-            <BsDownload size={18} />
-            Export
+            <BsDownload size={16} className="sm:size-[18]" />
+            <span className="hidden sm:inline">Export</span>
           </button>
           <button
             onClick={() => navigate('/admin/parents/add')}
-            className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary/90 transition-colors sm:px-4 sm:py-2.5"
           >
-            <BsPlus size={20} />
-            Add Parent
+            <BsPersonPlus size={16} className="sm:size-[20]" />
+            <span className="hidden sm:inline">Add</span>
+            <span className="sm:hidden">Add</span>
           </button>
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {statCards.map((stat, index) => (
-          <div
-            key={index}
-            className="rounded-xl border border-stroke bg-white p-4 shadow-sm transition-all hover:shadow-md dark:border-strokedark dark:bg-boxdark"
-          >
-            <div className={`inline-flex rounded-lg p-2 ${stat.color}`}>
-              {stat.icon}
+      {/* Stats */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
+        {statCards.map((stat, index) => {
+          const colors = getColorClasses(stat.color);
+          const Icon = stat.icon;
+          return (
+            <div key={index} className="rounded-2xl border border-stroke bg-white p-3 shadow-sm transition-all hover:-translate-y-1 hover:shadow-lg dark:border-strokedark dark:bg-boxdark sm:p-4">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${colors.bg} ${colors.text} ${colors.darkBg} ${colors.darkText} sm:h-10 sm:w-10`}>
+                  <Icon size={16} className="sm:size-[20]" />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="text-lg font-bold text-black dark:text-white sm:text-2xl">{stat.value}</h4>
+                  <p className="truncate text-xs text-gray-500 dark:text-gray-400 sm:text-sm">{stat.label}</p>
+                </div>
+              </div>
             </div>
-            <p className="mt-2 text-xl font-bold text-black dark:text-white">
-              {loading ? '...' : stat.value}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              {stat.label}
-            </p>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* Search and Filters */}
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          {/* Search */}
-          <div className="relative flex-1 min-w-[200px]">
-            <BsSearch className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+      {/* Filters */}
+      <div className="mb-4 rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark sm:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 sm:left-4">
+              <BsSearch size={14} className="sm:size-[18]" />
+            </span>
             <input
               type="text"
               placeholder="Search by name, NID, phone..."
+              className="w-full rounded-lg border border-stroke bg-gray-50 py-2 pl-9 pr-3 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:py-2.5 sm:pl-11 sm:pr-4"
               value={filters.search}
               onChange={(e) => handleSearch(e.target.value)}
-              className="w-full rounded-lg border border-stroke bg-white pl-10 pr-4 py-2.5 text-sm text-black outline-none transition-colors focus:border-primary dark:border-strokedark dark:bg-boxdark dark:text-white dark:placeholder-gray-400"
             />
           </div>
-
-          {/* Status Filter */}
-          <div className="flex flex-wrap gap-1.5">
-            {['all', 'active', 'inactive', 'pending'].map((status) => (
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className={`flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors sm:gap-2 sm:px-4 ${showFilters || hasActiveFilters
+                ? 'border-primary bg-primary/10 text-primary'
+                : 'border-stroke text-gray-700 hover:bg-gray-50 dark:border-strokedark dark:text-gray-300 dark:hover:bg-gray-800'
+                }`}
+            >
+              <BsFilter size={14} className="sm:size-[18]" />
+              <span>Filters</span>
+              {hasActiveFilters && (
+                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] text-white sm:h-5 sm:w-5 sm:text-xs">
+                  {[filters.district, filters.sector, filters.village, filters.status !== 'all' ? '1' : '', filters.dateRange !== 'all' ? '1' : ''].filter(Boolean).length}
+                </span>
+              )}
+            </button>
+            {selectedParents.length > 0 && (
               <button
-                key={status}
-                onClick={() => handleStatusFilter(status)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${filters.status === status
-                  ? 'bg-primary text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
-                  }`}
+                onClick={handleBulkDelete}
+                disabled={isDeleting}
+                className="flex items-center gap-1 rounded-lg bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 transition-colors disabled:opacity-50 sm:gap-2 sm:px-4 sm:py-2.5"
               >
-                {status.charAt(0).toUpperCase() + status.slice(1)}
+                <BsTrash size={14} className="sm:size-[18]" />
+                <span className="hidden sm:inline">Delete Selected ({selectedParents.length})</span>
+                <span className="sm:hidden">Del ({selectedParents.length})</span>
               </button>
-            ))}
+            )}
+            <button onClick={clearFilters} className="text-xs text-gray-500 hover:text-primary transition-colors dark:text-gray-400 sm:text-sm">
+              Clear All
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* View Toggle */}
-          <div className="flex rounded-lg border border-stroke dark:border-strokedark overflow-hidden">
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 transition-colors ${viewMode === 'list'
-                ? 'bg-primary text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-boxdark dark:text-gray-400 dark:hover:bg-gray-800'
-                }`}
-            >
-              <BsList size={18} />
-            </button>
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 transition-colors ${viewMode === 'grid'
-                ? 'bg-primary text-white'
-                : 'bg-white text-gray-600 hover:bg-gray-50 dark:bg-boxdark dark:text-gray-400 dark:hover:bg-gray-800'
-                }`}
-            >
-              <BsGrid size={18} />
-            </button>
+        {showFilters && (
+          <div className="mt-3 grid grid-cols-1 gap-3 border-t border-stroke pt-3 dark:border-strokedark sm:mt-4 sm:grid-cols-2 sm:gap-4 sm:pt-4 md:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300 sm:text-sm">District</label>
+              <select className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5" value={filters.district} onChange={(e) => updateFilter('district', e.target.value)}>
+                <option value="">All Districts</option>
+                <option value="Kicukiro">Kicukiro</option>
+                <option value="Gasabo">Gasabo</option>
+                <option value="Nyarugenge">Nyarugenge</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Sector</label>
+              <select className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5" value={filters.sector} onChange={(e) => updateFilter('sector', e.target.value)}>
+                <option value="">All Sectors</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Village</label>
+              <input type="text" placeholder="Search village..." className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white dark:placeholder-gray-400 sm:px-4 sm:py-2.5" value={filters.village} onChange={(e) => updateFilter('village', e.target.value)} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Status</label>
+              <select className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5" value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}>
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="pending">Pending</option>
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300 sm:text-sm">Date Range</label>
+              <select className="w-full rounded-lg border border-stroke bg-gray-50 px-3 py-2 text-sm outline-none focus:border-primary dark:border-strokedark dark:bg-boxdark-2 dark:text-white sm:px-4 sm:py-2.5" value={filters.dateRange} onChange={(e) => updateFilter('dateRange', e.target.value)}>
+                <option value="all">All Time</option>
+                <option value="week">Last 7 Days</option>
+                <option value="month">Last 30 Days</option>
+                <option value="year">Last Year</option>
+              </select>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* Table */}
-      <div className="overflow-x-auto rounded-xl border border-stroke bg-white shadow-sm dark:border-strokedark dark:bg-boxdark">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-stroke bg-gray-50 dark:border-strokedark dark:bg-boxdark-2">
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                <input
-                  type="checkbox"
-                  className="rounded border-stroke text-primary focus:ring-primary dark:border-strokedark"
-                />
-              </th>
-              <th
-                className="cursor-pointer px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                onClick={() => handleSort('full_name')}
-              >
-                <div className="flex items-center gap-1">
-                  Name
-                  {filters.sortBy === 'full_name' && (
-                    filters.sortOrder === 'asc' ? <BsArrowUp size={12} /> : <BsArrowDown size={12} />
-                  )}
+      <div className="mb-2 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 sm:mb-3 sm:text-sm">
+        <span>Showing {parents.length} of {totalParents} parents</span>
+        {loading && <span>Loading...</span>}
+      </div>
+
+      {/* MOBILE VIEW */}
+      <div className="space-y-2 sm:hidden">
+        {loading && parents.length === 0 ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark animate-pulse">
+              <div className="flex items-center gap-2">
+                <div className="h-10 w-10 rounded-full bg-gray-200 dark:bg-white/10"></div>
+                <div className="flex-1">
+                  <div className="h-4 w-24 rounded bg-gray-200 dark:bg-white/10"></div>
+                  <div className="mt-1 h-3 w-16 rounded bg-gray-200 dark:bg-white/10"></div>
                 </div>
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Contact
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Location
-              </th>
-              <th
-                className="cursor-pointer px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                onClick={() => handleSort('children_count')}
-              >
-                <div className="flex items-center gap-1">
-                  Children
-                  {filters.sortBy === 'children_count' && (
-                    filters.sortOrder === 'asc' ? <BsArrowUp size={12} /> : <BsArrowDown size={12} />
-                  )}
-                </div>
-              </th>
-              <th
-                className="cursor-pointer px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500 transition-colors hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                onClick={() => handleSort('status')}
-              >
-                <div className="flex items-center gap-1">
-                  Status
-                  {filters.sortBy === 'status' && (
-                    filters.sortOrder === 'asc' ? <BsArrowUp size={12} /> : <BsArrowDown size={12} />
-                  )}
-                </div>
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              // Loading skeleton
-              [...Array(5)].map((_, i) => (
-                <tr key={i} className="border-b border-stroke dark:border-strokedark">
-                  <td className="px-4 py-3"><div className="skeleton h-4 w-4 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-4 w-32 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-4 w-40 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-4 w-24 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-4 w-12 rounded" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-6 w-16 rounded-full" /></td>
-                  <td className="px-4 py-3"><div className="skeleton h-8 w-20 rounded ml-auto" /></td>
-                </tr>
-              ))
-            ) : filteredParents.length > 0 ? (
-              filteredParents.map((parent) => {
-                const status = getStatusBadge(parent.status);
-                return (
-                  <tr
-                    key={parent.id}
-                    className="border-b border-stroke transition-colors hover:bg-gray-50 dark:border-strokedark dark:hover:bg-gray-800/50"
+              </div>
+            </div>
+          ))
+        ) : parents.length === 0 ? (
+          <div className="rounded-lg border border-stroke bg-white p-6 text-center dark:border-strokedark dark:bg-boxdark">
+            <BsInfoCircle className="mx-auto text-2xl text-gray-300 dark:text-gray-600" />
+            <p className="mt-1 text-sm font-medium text-gray-500 dark:text-gray-400">No parents found</p>
+          </div>
+        ) : (
+          parents.map((parent) => {
+            const isExpanded = expandedRows.has(parent.id);
+            return (
+              <div key={parent.id} className="rounded-lg border border-stroke bg-white p-3 shadow-sm dark:border-strokedark dark:bg-boxdark overflow-hidden">
+                <div className="flex items-start gap-2">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
+                    <BsPersonCircle size={22} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h5 className="text-sm font-bold text-black dark:text-white truncate">{parent.full_name || 'Unknown'}</h5>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <span className="rounded bg-gray-100 px-1 py-0.5 text-[8px] font-bold uppercase text-gray-400 dark:bg-white/5">ID</span>
+                      <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
+                        {parent.nid || parent.national_id || 'Not Provided'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => toggleRow(parent.id)}
+                    className="mt-0.5 rounded-lg p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-boxdark-2"
+                    aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                    aria-expanded={isExpanded}
                   >
-                    <td className="px-4 py-3">
-                      <input
-                        type="checkbox"
-                        className="rounded border-stroke text-primary focus:ring-primary dark:border-strokedark"
-                      />
+                    {isExpanded ? <BsChevronUp size={14} /> : <BsChevronDown size={14} />}
+                  </button>
+                </div>
+
+                <div className="mt-2 grid grid-cols-2 gap-1 text-xs">
+                  <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                    <BsGeoAlt className="text-primary shrink-0" size={11} />
+                    <span className="truncate">
+                      {parent.cell ? `${parent.cell}, ` : ''}{parent.village || 'N/A'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                    <BsTelephone className="shrink-0 text-primary/70" size={11} />
+                    <span className="truncate">{parent.phone || 'N/A'}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-bold ${parent.status !== 'inactive'
+                      ? 'bg-green-100 text-green-600 dark:bg-green-900/20 dark:text-green-400'
+                      : 'bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400'
+                      }`}>
+                      {parent.status !== 'inactive' ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className={`inline-flex rounded-full px-1.5 py-0.5 text-[8px] font-bold ${parent.children_count > 0
+                      ? 'bg-primary/10 text-primary'
+                      : 'bg-gray-100 text-gray-400 dark:bg-gray-800'
+                      }`}>
+                      {parent.children_count} {parent.children_count === 1 ? 'child' : 'children'}
+                    </span>
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="mt-2 border-t border-gray-200 pt-2 dark:border-strokedark space-y-1.5">
+                    {parent.email && (
+                      <p className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                        <BsEnvelope size={11} className="text-gray-400" />
+                        <span className="truncate">{parent.email}</span>
+                      </p>
+                    )}
+                    {parent.sector && (
+                      <p className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                        <BsBuildings size={11} className="text-gray-400" />
+                        {parent.sector} {parent.district ? `• ${parent.district}` : ''}
+                      </p>
+                    )}
+                    <p className="flex items-center gap-1.5 text-[10px] text-gray-400 dark:text-gray-500">
+                      <BsCalendar3 size={10} />
+                      Joined: {parent.created_at ? new Date(parent.created_at).toLocaleDateString() : 'N/A'}
+                    </p>
+                    <div className="flex gap-1.5 pt-1.5">
+                      <button
+                        onClick={() => navigate(`/admin/parents/view/${parent.id}`)}
+                        className="flex-1 rounded-lg bg-blue-500/10 py-1.5 text-xs font-medium text-blue-500 hover:bg-blue-500/20 transition-colors"
+                      >
+                        View
+                      </button>
+                      <button
+                        onClick={() => navigate(`/admin/parents/edit/${parent.id}`)}
+                        className="flex-1 rounded-lg border border-stroke py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors dark:border-strokedark dark:text-gray-300"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        onClick={() => openResetModal(parent)}
+                        className="flex-1 rounded-lg bg-amber-500/10 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-500/20 transition-colors dark:text-amber-400"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        onClick={() => handleDelete(parent.id, parent.full_name || 'Unknown')}
+                        disabled={isDeleting}
+                        className="flex-1 rounded-lg bg-red-500/10 py-1.5 text-xs font-medium text-red-500 hover:bg-red-500/20 transition-colors disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* DESKTOP VIEW */}
+      <div className="hidden rounded-2xl border border-stroke bg-white shadow-xl dark:border-strokedark dark:bg-boxdark sm:block">
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full table-auto">
+            <thead>
+              <tr className="bg-gray-50 dark:bg-boxdark-2">
+                <th className="py-3 px-4">
+                  <input type="checkbox" checked={selectedParents.length === parents.length && parents.length > 0} onChange={handleSelectAll} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark" />
+                </th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Parent</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Location</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Contact</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Children</th>
+                <th className="py-3 px-4 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Status</th>
+                <th className="py-3 px-4 text-right text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-strokedark">
+              {loading && parents.length === 0 ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className="animate-pulse">
+                    <td className="py-3 px-4"><div className="h-5 w-5 rounded bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="h-10 w-40 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="h-10 w-32 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="h-10 w-36 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="h-8 w-12 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="h-8 w-20 rounded-full bg-gray-200 dark:bg-white/10"></div></td>
+                    <td className="py-3 px-4"><div className="ml-auto h-10 w-10 rounded-lg bg-gray-200 dark:bg-white/10"></div></td>
+                  </tr>
+                ))
+              ) : parents.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center">
+                    <div className="flex flex-col items-center gap-2">
+                      <BsInfoCircle className="text-4xl text-gray-300 dark:text-gray-600" />
+                      <p className="font-medium text-gray-500 dark:text-gray-400">No parents found</p>
+                      <p className="text-sm text-gray-400 dark:text-gray-500">
+                        {hasActiveFilters ? 'Try adjusting your search or filters' : 'Click "Add Parent" to register a parent'}
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                parents.map((parent) => (
+                  <tr key={parent.id} className="hover:bg-gray-50 dark:hover:bg-boxdark-2 transition-colors group">
+                    <td className="py-3 px-4">
+                      <input type="checkbox" checked={selectedParents.includes(parent.id)} onChange={() => handleSelect(parent.id)} className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary dark:border-strokedark dark:bg-boxdark" />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="py-3 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-                          <span className="text-sm font-bold">
-                            {parent.full_name?.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
-                          </span>
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10 text-primary">
+                          <BsPersonCircle size={22} />
                         </div>
-                        <div>
-                          <p className="font-medium text-black dark:text-white">
-                            {parent.full_name}
-                          </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
-                            {parent.nid ? `NID: ${parent.nid}` : 'No NID'}
-                          </p>
+                        <div className="min-w-0">
+                          <h5 className="truncate font-bold text-black dark:text-white group-hover:text-primary transition-colors">
+                            {parent.full_name || 'Unknown'}
+                          </h5>
+                          <div className="flex items-center gap-1">
+                            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-gray-400 dark:bg-white/5 dark:text-gray-500">ID</span>
+                            <span className="truncate text-xs font-medium text-gray-500 dark:text-gray-400 font-mono">
+                              {parent.nid || parent.national_id || 'Not Provided'}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="space-y-0.5">
-                        {parent.email && (
-                          <p className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
-                            <BsEnvelope size={12} /> {parent.email}
-                          </p>
-                        )}
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-0.5">
+                        <p className="flex items-center gap-1.5 text-sm font-medium text-black dark:text-white">
+                          <BsGeoAlt className="text-primary shrink-0" size={14} />
+                          <span className="truncate">{parent.cell || parent.village || 'N/A'}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                          <BsBuildings className="shrink-0" size={12} />
+                          <span className="truncate">{parent.sector || 'N/A'} {parent.district ? `• ${parent.district}` : ''}</span>
+                        </p>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-0.5">
                         {parent.phone && (
-                          <p className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
-                            <BsTelephone size={12} /> {parent.phone}
+                          <p className="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                            <BsTelephone className="shrink-0 text-primary/70" size={14} />
+                            <span className="truncate">{parent.phone}</span>
+                          </p>
+                        )}
+                        {parent.email && (
+                          <p className="flex items-center gap-1.5 truncate text-xs text-gray-400 dark:text-gray-500">
+                            <BsEnvelope className="shrink-0" size={12} />
+                            <span className="truncate max-w-[120px]">{parent.email}</span>
                           </p>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="space-y-0.5">
-                        {parent.village && (
-                          <p className="flex items-center gap-1 text-xs text-gray-600 dark:text-gray-400">
-                            <BsGeoAlt size={12} /> {parent.village}
-                          </p>
-                        )}
-                        {parent.sector && (
-                          <p className="text-xs text-gray-500 dark:text-gray-500">
-                            {parent.sector}, {parent.district || ''}
-                          </p>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
-                        {parent.children_count || 0}
+                    <td className="py-3 px-4">
+                      <span className={`inline-flex items-center justify-center rounded-full border px-3 py-1 text-xs font-bold ${parent.children_count > 0
+                        ? 'border-primary/20 bg-primary/10 text-primary'
+                        : 'border-gray-200 bg-gray-100 text-gray-400 dark:border-gray-700 dark:bg-gray-800'
+                        }`}>
+                        {parent.children_count} {parent.children_count === 1 ? 'child' : 'children'}
                       </span>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${status.color}`}>
-                        {status.icon}
-                        {status.label}
+                    <td className="py-3 px-4">
+                      <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold ${parent.status !== 'inactive'
+                        ? 'border-green-200 bg-green-100 text-green-600 dark:border-green-800/30 dark:bg-green-900/20 dark:text-green-400'
+                        : 'border-red-200 bg-red-100 text-red-600 dark:border-red-800/30 dark:bg-red-900/20 dark:text-red-400'
+                        }`}>
+                        {parent.status !== 'inactive' ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-1">
+                    <td className="py-3 px-4 text-right">
+                      <div className="relative inline-block text-left" ref={openDropdownId === parent.id ? dropdownRef : null}>
                         <button
-                          onClick={() => navigate(`/admin/parents/${parent.id}`)}
-                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-primary/10 hover:text-primary dark:text-gray-500 dark:hover:bg-primary/20 dark:hover:text-primary"
-                          title="View"
+                          onClick={() => setOpenDropdownId(openDropdownId === parent.id ? null : parent.id)}
+                          className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors dark:text-gray-400 dark:hover:bg-boxdark-2 dark:hover:text-gray-200"
                         >
-                          <BsEye size={16} />
+                          <BsThreeDotsVertical size={18} />
                         </button>
-                        <button
-                          onClick={() => navigate(`/admin/parents/edit/${parent.id}`)}
-                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-blue-500/10 hover:text-blue-500 dark:text-gray-500 dark:hover:bg-blue-500/20 dark:hover:text-blue-400"
-                          title="Edit"
-                        >
-                          <BsPencil size={16} />
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (confirm('Are you sure you want to delete this parent?')) {
-                              // Handle delete
-                              toast.error('Delete functionality coming soon');
-                            }
-                          }}
-                          className="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-500/10 hover:text-red-500 dark:text-gray-500 dark:hover:bg-red-500/20 dark:hover:text-red-400"
-                          title="Delete"
-                        >
-                          <BsTrash size={16} />
-                        </button>
+
+                        {openDropdownId === parent.id && (
+                          <div className="absolute right-0 z-50 mt-1 w-48 origin-top-right rounded-lg bg-white py-1 shadow-xl ring-1 ring-black/5 focus:outline-none dark:bg-boxdark dark:ring-strokedark">
+                            <div role="menu" aria-orientation="vertical">
+                              <button
+                                onClick={() => { setOpenDropdownId(null); navigate(`/admin/parents/view/${parent.id}`); }}
+                                className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                              >
+                                <BsEye size={15} className="text-gray-400 group-hover:text-blue-500" />
+                                View
+                              </button>
+                              <button
+                                onClick={() => { setOpenDropdownId(null); navigate(`/admin/parents/edit/${parent.id}`); }}
+                                className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                              >
+                                <BsPencil size={15} className="text-gray-400 group-hover:text-primary" />
+                                Edit
+                              </button>
+                              <button
+                                onClick={() => openResetModal(parent)}
+                                className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-boxdark-2"
+                              >
+                                <BsKey size={15} className="text-gray-400 group-hover:text-amber-500" />
+                                Reset Password
+                              </button>
+                              <div className="my-1 h-px bg-gray-100 dark:bg-strokedark" />
+                              <button
+                                onClick={() => handleDelete(parent.id, parent.full_name || 'Unknown')}
+                                disabled={isDeleting}
+                                className="group flex w-full items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-900/10"
+                              >
+                                <BsTrash size={15} className="text-red-400 group-hover:text-red-600 dark:group-hover:text-red-400" />
+                                Delete
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </td>
                   </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                  <BsPeople className="mx-auto mb-3 text-4xl text-gray-300 dark:text-gray-600" />
-                  <p className="text-sm">No parents found</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
-                    Try adjusting your search or filters
-                  </p>
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Pagination */}
+      {/* PAGINATION */}
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
           <p className="text-sm text-gray-500 dark:text-gray-400">
             Showing {((currentPage - 1) * itemsPerPage) + 1} to{' '}
             {Math.min(currentPage * itemsPerPage, totalParents)} of {totalParents} parents
@@ -587,24 +883,134 @@ const AdminParentList = () => {
             >
               <BsChevronLeft size={16} />
             </button>
-            {[...Array(totalPages)].map((_, i) => (
-              <button
-                key={i}
-                onClick={() => handlePageChange(i + 1)}
-                className={`rounded-lg px-3 py-1 text-sm transition-colors ${currentPage === i + 1
-                  ? 'bg-primary text-white'
-                  : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
-                  }`}
-              >
-                {i + 1}
-              </button>
-            ))}
+            {[...Array(Math.min(totalPages, 5))].map((_, i) => {
+              let pageNum;
+              if (totalPages <= 5) pageNum = i + 1;
+              else if (currentPage <= 3) pageNum = i + 1;
+              else if (currentPage >= totalPages - 2) pageNum = totalPages - 4 + i;
+              else pageNum = currentPage - 2 + i;
+
+              return (
+                <button
+                  key={i}
+                  onClick={() => handlePageChange(pageNum)}
+                  className={`rounded-lg px-3 py-1 text-sm transition-colors ${currentPage === pageNum
+                    ? 'bg-primary text-white'
+                    : 'text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+                    }`}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
             <button
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages}
               className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
             >
               <BsChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* RESET PASSWORD MODAL */}
+      {resetTarget && (
+        <div
+          className="fixed inset-0 z-[999] flex items-center justify-center bg-black/50 p-4"
+          onClick={closeResetModal}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-stroke bg-white p-5 shadow-xl dark:border-strokedark dark:bg-boxdark sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-lg font-bold text-black dark:text-white">
+                  Reset password
+                </h3>
+                <p className="truncate text-sm text-gray-500 dark:text-gray-400">
+                  {resetTarget.full_name}{resetTarget.email ? ` · ${resetTarget.email}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeResetModal}
+                className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-boxdark-2"
+              >
+                <BsXLg size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSetPassword} className="space-y-4">
+              <div>
+                <div className="relative">
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    minLength={8}
+                    autoComplete="new-password"
+                    className={`${modalInputClass} pr-16`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(s => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-500 hover:text-primary"
+                  >
+                    {showNewPassword ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Confirm new password</label>
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  placeholder="Re-enter password"
+                  autoComplete="new-password"
+                  className={modalInputClass}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="submit"
+                  disabled={isResetting || isSendingLink}
+                  className="flex-1 rounded-lg bg-primary py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {isResetting ? 'Updating...' : 'Set password'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyPassword}
+                  disabled={!newPassword}
+                  className="rounded-lg border border-stroke px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-strokedark dark:text-gray-300 dark:hover:bg-gray-800"
+                >
+                  Copy
+                </button>
+              </div>
+            </form>
+
+            <div className="my-4 flex items-center gap-3 text-xs text-gray-400">
+              <span className="h-px flex-1 bg-gray-200 dark:bg-strokedark" />
+              or
+              <span className="h-px flex-1 bg-gray-200 dark:bg-strokedark" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSendResetLink}
+              disabled={isSendingLink || isResetting || !resetTarget.email}
+              className="flex w-full items-center justify-center gap-2 rounded-lg border border-stroke py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50 dark:border-strokedark dark:text-gray-300 dark:hover:bg-gray-800"
+            >
+              <BsEnvelope size={14} />
+              {isSendingLink ? 'Sending...' : 'Email a reset link instead'}
             </button>
           </div>
         </div>

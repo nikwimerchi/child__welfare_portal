@@ -23,7 +23,12 @@ const DefaultLayout = () => {
   }, [sidebarExpanded]);
 
   useEffect(() => {
-    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : 'unset';
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = isMobileMenuOpen ? 'hidden' : '';
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
   }, [isMobileMenuOpen]);
 
   if (loading) return (
@@ -33,8 +38,7 @@ const DefaultLayout = () => {
   );
 
   const renderSidebar = () => {
-    // Include all required props for all sidebar types
-    const sharedProps = {
+       const sharedProps = {
       sidebarExpanded,
       setSidebarExpanded,
       isMobileMenuOpen,
@@ -54,7 +58,7 @@ const DefaultLayout = () => {
   };
 
   return (
-    <div className="dark:bg-boxdark-2 dark:text-bodydark min-h-screen transition-colors duration-300">
+    <div className="min-h-screen bg-body-bg text-black transition-colors duration-300 dark:bg-boxdark-2 dark:text-bodydark">
       <div className="flex h-screen overflow-hidden">
         {/* Sidebar - Fixed position for mobile, relative for desktop */}
         <div className={`fixed inset-y-0 left-0 z-[999] transition-transform duration-300 lg:relative lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
@@ -71,7 +75,7 @@ const DefaultLayout = () => {
         )}
 
         {/* Main Content */}
-        <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden w-full bg-gray-50 dark:bg-meta-4/10">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden bg-gray-50 dark:bg-meta-4/10">
           {/* Header */}
           <div className="sticky top-0 z-50">
             <Header
@@ -82,7 +86,7 @@ const DefaultLayout = () => {
           </div>
 
           <main className="flex-1 transition-all duration-300 ease-in-out">
-            <div className="mx-auto max-w-screen-2xl p-4 md:p-6 2xl:p-10">
+            <div className="mx-auto w-full max-w-screen-2xl">
               <Outlet />
             </div>
           </main>

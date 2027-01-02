@@ -117,7 +117,12 @@ Update `.env` with your Supabase credentials:
 ```env
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+RESEND_API_KEY=your_resend_api_key
+EMAIL_FROM=Child Welfare Portal <notifications@your-domain.com>
+APP_URL=https://your-domain.com
 ```
+
+Email notifications use Resend and are sent after a child or measurement is successfully saved. Keep `RESEND_API_KEY` server-side in Vercel or your hosting provider; do not prefix it with `VITE_`.
 
 4. **Set up Supabase Database**
 
